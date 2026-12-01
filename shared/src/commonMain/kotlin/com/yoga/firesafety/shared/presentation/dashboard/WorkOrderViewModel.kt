@@ -6,22 +6,68 @@ import com.yoga.firesafety.shared.domain.model.WorkOrder
 import com.yoga.firesafety.shared.domain.repository.WorkOrderRepository
 import com.yoga.firesafety.shared.domain.model.TimeEntry
 import com.yoga.firesafety.shared.domain.repository.TimesheetRepository
+import com.yoga.firesafety.shared.domain.repository.MessageRepository
+import com.yoga.firesafety.shared.domain.repository.UserRepository
+import com.yoga.firesafety.shared.domain.model.User
+import com.yoga.firesafety.shared.domain.model.Message
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
+import kotlinx.datetime.LocalDate
 
 class WorkOrderViewModel(
     private val repository: WorkOrderRepository,
-    private val timesheetRepository: TimesheetRepository
+    private val timesheetRepository: TimesheetRepository,
+    private val messageRepository: MessageRepository,
+    private val userRepository: UserRepository
 ) : ViewModel() {
     val activeEntries: StateFlow<List<TimeEntry>> = timesheetRepository.observeAllActiveEntries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allUsers: StateFlow<List<User>> = userRepository.getAllUsers()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val _selectedTabIndex = MutableStateFlow(0)
     val selectedTabIndex: StateFlow<Int> = _selectedTabIndex
+
+    private val _selectedDate = MutableStateFlow<LocalDate?>(null)
+    val selectedDate: StateFlow<LocalDate?> = _selectedDate
+
+    fun updateSelectedDate(date: LocalDate) {
+        _selectedDate.value = date
+    }
 
     private val _assignmentState = MutableStateFlow<AssignmentState>(AssignmentState.Idle)
     val assignmentState: StateFlow<AssignmentState> = _assignmentState
 
     private val _technicianId = MutableStateFlow<String?>(null)
+    
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val messages: StateFlow<List<Message>> = _technicianId
+        .filterNotNull()
+        .flatMapLatest { id -> messageRepository.observeMessages(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun sendMessage(senderId: String, senderName: String, recipientId: String, text: String) {
+        viewModelScope.launch {
+            try {
+                val msg = Message(
+                    id = "MSG-" + Clock.System.now().toEpochMilliseconds(),
+                    senderId = senderId,
+                    senderName = senderName,
+                    recipientId = recipientId,
+                    messageText = text,
+                    timestamp = Clock.System.now().toEpochMilliseconds(),
+                    isRead = false
+                )
+                println("ViewModel sending message from $senderName ($senderId) to $recipientId: $text")
+                messageRepository.sendMessage(msg)
+                println("ViewModel message sent successfully!")
+            } catch (e: Exception) {
+                println("ViewModel sendMessage failed: ${e.message}")
+            }
+        }
+    }
     
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val technicianWorkOrders: StateFlow<List<WorkOrder>> = _technicianId

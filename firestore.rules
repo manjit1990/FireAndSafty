@@ -3,25 +3,31 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
     // Helper function to check if user is admin
     function isAdmin() {
-      return request.auth != null &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true ||
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN'
+        );
     }
 
     // Rules for the users collection
     match /users/{userId} {
-      // Users can read their own profile; Admins can read all profiles
-      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
+      // Authenticated users can read user profiles (needed for technician assignment, user list, profile views, etc.)
+      allow read: if isAuthenticated();
 
       // Allow creation during signup: User must be authenticated and creating their own document
-      allow create: if request.auth != null && request.auth.uid == userId;
+      allow create: if isAuthenticated() && request.auth.uid == userId;
 
-      // Users can update their own profile (except isAdmin field); Admins can update anything
-      allow update: if request.auth != null && (
-        (request.auth.uid == userId && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin'])) ||
-        isAdmin()
-      );
+      // Users can update their own profile; Admins can update anything
+      allow update: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
 
       // Only Admins can delete users
       allow delete: if isAdmin();
@@ -29,17 +35,18 @@ service cloud.firestore {
 
     // Rules for work_orders collection
     match /work_orders/{orderId} {
-      // Authenticated users can read work orders
-      allow read: if request.auth != null;
-
-      // Authenticated users can create work orders
-      allow create: if request.auth != null;
-
-      // Authenticated users can update work orders
-      allow update: if request.auth != null;
-
-      // Only Admins can delete work orders
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated();
       allow delete: if isAdmin();
+    }
+
+    // Rules for messages collection
+    match /messages/{messageId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated();
+      allow delete: if isAuthenticated();
     }
   }
 }

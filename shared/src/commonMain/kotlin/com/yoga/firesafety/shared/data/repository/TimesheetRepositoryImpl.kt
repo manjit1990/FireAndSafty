@@ -5,15 +5,17 @@ import com.yoga.firesafety.shared.db.TimeEntryEntity
 import com.yoga.firesafety.shared.domain.model.TimeEntry
 import com.yoga.firesafety.shared.domain.model.TimeTrackType
 import com.yoga.firesafety.shared.domain.repository.TimesheetRepository
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
@@ -26,7 +28,7 @@ class TimesheetRepositoryImpl(database: FireSafetyDatabase) : TimesheetRepositor
         workOrderId: String?,
         workOrderTitle: String?,
         notes: String?
-    ): TimeEntry = withContext(Dispatchers.IO) {
+    ): TimeEntry = withContext(Dispatchers.Default) {
         val nowMs = Clock.System.now().toEpochMilliseconds()
         val dateStr = getTodayDateString(nowMs)
         val id = "TE-" + nowMs
@@ -57,7 +59,7 @@ class TimesheetRepositoryImpl(database: FireSafetyDatabase) : TimesheetRepositor
     }
 
     override suspend fun clockOut(entryId: String, clockOutTime: Long, notes: String?) {
-        withContext(Dispatchers.IO) {
+        withContext(Dispatchers.Default) {
             queries.updateClockOutWithNotes(
                 clockOutTime = clockOutTime,
                 notes = notes,
@@ -66,33 +68,33 @@ class TimesheetRepositoryImpl(database: FireSafetyDatabase) : TimesheetRepositor
         }
     }
 
-    override suspend fun getActiveEntry(userId: String): TimeEntry? = withContext(Dispatchers.IO) {
-        queries.getActiveTimeEntry(userId).executeAsOneOrNull()?.toDomain()
+    override suspend fun getActiveEntry(userId: String): TimeEntry? = withContext(Dispatchers.Default) {
+        queries.getActiveTimeEntry(userId).awaitAsOneOrNull()?.toDomain()
     }
 
     override fun observeActiveEntry(userId: String): Flow<TimeEntry?> {
         return queries.getActiveTimeEntry(userId)
             .asFlow()
-            .mapToOneOrNull(Dispatchers.IO)
+            .mapToOneOrNull(Dispatchers.Default)
             .map { entity -> entity?.toDomain() }
     }
 
     override fun observeAllActiveEntries(): Flow<List<TimeEntry>> {
         return queries.getAllActiveTimeEntries()
             .asFlow()
-            .mapToList(Dispatchers.IO)
+            .mapToList(Dispatchers.Default)
             .map { entities -> entities.map { it.toDomain() } }
     }
 
     override fun observeTimeEntries(userId: String): Flow<List<TimeEntry>> {
         return queries.getTimeEntriesForUser(userId)
             .asFlow()
-            .mapToList(Dispatchers.IO)
+            .mapToList(Dispatchers.Default)
             .map { entities -> entities.map { it.toDomain() } }
     }
 
-    override suspend fun getTimeEntriesForDate(userId: String, date: String): List<TimeEntry> = withContext(Dispatchers.IO) {
-        queries.getTimeEntriesForUserAndDate(userId, date).executeAsList().map { it.toDomain() }
+    override suspend fun getTimeEntriesForDate(userId: String, date: String): List<TimeEntry> = withContext(Dispatchers.Default) {
+        queries.getTimeEntriesForUserAndDate(userId, date).awaitAsList().map { it.toDomain() }
     }
 
     private fun TimeEntryEntity.toDomain(): TimeEntry {
@@ -115,7 +117,7 @@ class TimesheetRepositoryImpl(database: FireSafetyDatabase) : TimesheetRepositor
     }
 
     private fun getTodayDateString(epochMs: Long): String {
-        val instant = kotlinx.datetime.Instant.fromEpochMilliseconds(epochMs)
+        val instant = Instant.fromEpochMilliseconds(epochMs)
         val localDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
         return localDate.toString() // YYYY-MM-DD
     }

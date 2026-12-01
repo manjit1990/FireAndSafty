@@ -8,6 +8,7 @@ import com.yoga.firesafety.shared.domain.repository.WorkOrderRepository
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.firestore.firestore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 class FirebaseWorkOrderRepository : WorkOrderRepository {
@@ -15,9 +16,14 @@ class FirebaseWorkOrderRepository : WorkOrderRepository {
     private val collection = firestore.collection("work_orders")
 
     override fun getWorkOrders(): Flow<List<WorkOrder>> {
-        return collection.snapshots.map { querySnapshot ->
-            querySnapshot.documents.map { doc -> doc.data<WorkOrder>() }
-        }
+        return collection.snapshots
+            .map { querySnapshot ->
+                querySnapshot.documents.map { doc -> doc.data<WorkOrder>() }
+            }
+            .catch { e ->
+                println("FirebaseWorkOrderRepository.getWorkOrders error: ${e.message}")
+                emit(emptyList())
+            }
     }
 
     override suspend fun refreshWorkOrders() {
@@ -61,11 +67,16 @@ class FirebaseWorkOrderRepository : WorkOrderRepository {
     }
 
     override fun getWorkOrdersForTechnician(technicianId: String): Flow<List<WorkOrder>> {
-        return collection.snapshots.map { querySnapshot ->
-            querySnapshot.documents.map { doc -> doc.data<WorkOrder>() }.filter { order ->
-                order.technicianId == technicianId || order.assignedTechnicians.any { it.id == technicianId }
+        return collection.snapshots
+            .map { querySnapshot ->
+                querySnapshot.documents.map { doc -> doc.data<WorkOrder>() }.filter { order ->
+                    order.technicianId == technicianId || order.assignedTechnicians.any { it.id == technicianId }
+                }
             }
-        }
+            .catch { e ->
+                println("FirebaseWorkOrderRepository.getWorkOrdersForTechnician error: ${e.message}")
+                emit(emptyList())
+            }
     }
 
     override suspend fun startVisit(orderId: String) {

@@ -78,7 +78,7 @@ fun MoreScreen(
 
         // Company Name
         Text(
-            text = "Torbram Fire Protection",
+            text = "Fire Safty",
             style = MaterialTheme.typography.bodyLarge,
             color = Color(0xFF131A30).copy(alpha = 0.5f),
             fontWeight = FontWeight.Medium

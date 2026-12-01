@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,6 +36,14 @@ fun AdminWorkOrderDetailsScreen(
     val workOrders by viewModel.workOrders.collectAsState()
     val order = workOrders.find { it.id == orderId }
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    var showInvoiceDialog by remember { mutableStateOf(false) }
+
+    if (showInvoiceDialog && order != null) {
+        InvoiceDialog(
+            workOrder = order,
+            onDismiss = { showInvoiceDialog = false }
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -154,6 +163,20 @@ fun AdminWorkOrderDetailsScreen(
                     AdminDetailSection("Job Completion Report") {
                         AdminInfoRow(Icons.Default.AssignmentTurnedIn, "Status", "Verified & Closed")
                         AdminInfoRow(Icons.Default.CheckCircle, "Finished On", formatIsoDateTime(order.completedAt))
+                        
+                        Spacer(modifier = Modifier.height(20.dp))
+                        
+                        Button(
+                            onClick = { showInvoiceDialog = true },
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("GENERATE & SEND INVOICE", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+                        }
+
                         Spacer(modifier = Modifier.height(20.dp))
                         Text("Questionnaire Results", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(modifier = Modifier.height(12.dp))

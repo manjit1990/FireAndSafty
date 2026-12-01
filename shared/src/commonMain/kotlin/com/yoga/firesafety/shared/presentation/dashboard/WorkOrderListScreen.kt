@@ -42,7 +42,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.plus
-import kotlinx.datetime.Instant as KotlinxInstant
+import kotlin.time.Instant as KotlinxInstant
 import kotlinx.datetime.*
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -79,7 +79,8 @@ fun WorkOrderListScreen(
             .date 
     }
     val scope = rememberCoroutineScope()
-    var selectedDate by remember { mutableStateOf(today) }
+    val viewModelSelectedDate by viewModel.selectedDate.collectAsState()
+    val selectedDate = viewModelSelectedDate ?: today
     var showLogoutDialog by remember { mutableStateOf(false) }
     
     // Luxury custom inner tab filter state: 0 = All Tasks, 1 = Live, 2 = Upcoming
@@ -100,7 +101,14 @@ fun WorkOrderListScreen(
     val dateRange = remember { 
         (-60..60).map { today.plus(DatePeriod(days = it)) } 
     }
-    val calendarScrollState = rememberLazyListState(initialFirstVisibleItemIndex = 57) // Near center (today is index 60)
+    val calendarScrollState = rememberLazyListState(initialFirstVisibleItemIndex = 57)
+    
+    LaunchedEffect(selectedDate) {
+        val dateIndex = dateRange.indexOf(selectedDate)
+        if (dateIndex != -1) {
+            calendarScrollState.scrollToItem((dateIndex - 2).coerceAtLeast(0))
+        }
+    }
     
     val visibleMonthDate by remember {
         derivedStateOf {
@@ -220,7 +228,7 @@ fun WorkOrderListScreen(
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF3B82F6),
                             modifier = Modifier.align(Alignment.CenterStart).clickable { 
-                                selectedDate = today
+                                viewModel.updateSelectedDate(today)
                                 val todayIndex = dateRange.indexOf(today)
                                 if (todayIndex != -1) {
                                     scope.launch {
@@ -236,7 +244,7 @@ fun WorkOrderListScreen(
                         dateRange = dateRange,
                         scrollState = calendarScrollState,
                         workOrders = workOrders,
-                        onDateSelected = { selectedDate = it }
+                        onDateSelected = { viewModel.updateSelectedDate(it) }
                     )
                     
                     if (showDatePicker) {
@@ -245,7 +253,8 @@ fun WorkOrderListScreen(
                             confirmButton = {
                                 TextButton(onClick = {
                                     datePickerState.selectedDateMillis?.let {
-                                        selectedDate = kotlinx.datetime.Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.currentSystemDefault()).date
+                                        val newDate = KotlinxInstant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.currentSystemDefault()).date
+                                        viewModel.updateSelectedDate(newDate)
                                     }
                                     showDatePicker = false
                                 }) {
@@ -369,7 +378,7 @@ fun WorkOrderListScreen(
                 
                 Box(modifier = Modifier.weight(1f)) {
                     when(selectedTabIndex) {
-                        0 -> TechnicianMapHomeTab(workOrders = workOrders)
+                        0 -> TechnicianMapHomeTab(workOrders = workOrders, viewModel = viewModel, userId = userId, fullName = fullName)
                         1 -> {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 when (scheduleViewType) {
@@ -984,9 +993,43 @@ fun CalendarRibbon(
 }
 
 @Composable
-fun TechnicianMapHomeTab(workOrders: List<WorkOrder>) {
+fun TechnicianMapHomeTab(
+    workOrders: List<WorkOrder>,
+    viewModel: WorkOrderViewModel,
+    userId: String,
+    fullName: String
+) {
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     val scrollState = rememberScrollState()
+
+    LaunchedEffect(userId) {
+        if (userId.isNotEmpty()) {
+            viewModel.setTechnicianFilter(userId)
+        }
+    }
+
+    val messages by viewModel.messages.collectAsState()
+    val allUsers by viewModel.allUsers.collectAsState()
+    val unreadCount = messages.count { !it.isRead && it.recipientId != userId && it.senderId != userId }
+    var showChatDialog by remember { mutableStateOf(false) }
+
+    if (showChatDialog) {
+        DispatchChatScreen(
+            messages = messages,
+            userId = userId,
+            fullName = fullName,
+            allUsers = allUsers,
+            onDismiss = { showChatDialog = false },
+            onSendMessage = { text, recipientId ->
+                viewModel.sendMessage(
+                    senderId = userId,
+                    senderName = fullName,
+                    recipientId = recipientId,
+                    text = text
+                )
+            }
+        )
+    }
     
     // Dynamic Time and Date Logic
     val now = remember { 
@@ -1068,6 +1111,7 @@ fun TechnicianMapHomeTab(workOrders: List<WorkOrder>) {
                 }
                 
                 Surface(
+                    onClick = { showChatDialog = true },
                     modifier = Modifier.size(44.dp),
                     shape = CircleShape,
                     color = Color.White,
@@ -1076,6 +1120,13 @@ fun TechnicianMapHomeTab(workOrders: List<WorkOrder>) {
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(20.dp))
+                        if (unreadCount > 0) {
+                            Badge(
+                                modifier = Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 4.dp)
+                            ) {
+                                Text(unreadCount.toString(), fontSize = 10.sp)
+                            }
+                        }
                     }
                 }
             }

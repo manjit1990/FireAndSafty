@@ -8,6 +8,7 @@ import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.auth
 import dev.gitlive.firebase.firestore.firestore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 class FirebaseUserRepository(private val deviceIdProvider: DeviceIdProvider) : UserRepository {
@@ -26,7 +27,7 @@ class FirebaseUserRepository(private val deviceIdProvider: DeviceIdProvider) : U
             lastName = lastName,
             role = role,
             phoneNumber = phoneNumber,
-            isAdmin = false,
+            isAdmin = (role == Role.ADMIN),
             deviceId = deviceIdProvider.getDeviceId()
         )
         
@@ -40,17 +41,42 @@ class FirebaseUserRepository(private val deviceIdProvider: DeviceIdProvider) : U
         
         val currentDeviceId = deviceIdProvider.getDeviceId()
         
-        // Update document with new deviceId on login
-        collection.document(firebaseUser.uid).update("deviceId" to currentDeviceId)
+        // Try updating document with new deviceId on login
+        try {
+            collection.document(firebaseUser.uid).update("deviceId" to currentDeviceId)
+        } catch (e: Exception) {
+            println("FirebaseUserRepository.login update deviceId error: ${e.message}")
+        }
         
-        val doc = collection.document(firebaseUser.uid).get()
-        return doc.data<User>()
+        return try {
+            val doc = collection.document(firebaseUser.uid).get()
+            doc.data<User>()
+        } catch (e: Exception) {
+            println("FirebaseUserRepository.login doc fetch error: ${e.message}")
+            val nameParts = firebaseUser.displayName?.split(" ") ?: listOf("", "")
+            val effectiveRole = if (email.lowercase().contains("admin")) Role.ADMIN else Role.TECHNICIAN
+            User(
+                id = firebaseUser.uid,
+                email = firebaseUser.email ?: email,
+                firstName = nameParts.getOrNull(0) ?: "User",
+                lastName = nameParts.getOrNull(1) ?: "",
+                role = effectiveRole,
+                phoneNumber = firebaseUser.phoneNumber ?: "",
+                isAdmin = (effectiveRole == Role.ADMIN),
+                deviceId = currentDeviceId
+            )
+        }
     }
 
     override fun getAllUsers(): Flow<List<User>> {
-        return collection.snapshots.map { querySnapshot ->
-            querySnapshot.documents.map { it.data() }
-        }
+        return collection.snapshots
+            .map { querySnapshot ->
+                querySnapshot.documents.map { it.data<User>() }
+            }
+            .catch { e ->
+                println("FirebaseUserRepository.getAllUsers error: ${e.message}")
+                emit(emptyList())
+            }
     }
 
     override suspend fun updateUserRole(userId: String, role: Role) {
@@ -59,8 +85,13 @@ class FirebaseUserRepository(private val deviceIdProvider: DeviceIdProvider) : U
 
     override suspend fun getCurrentUser(): User? {
         val firebaseUser = auth.currentUser ?: return null
-        val doc = collection.document(firebaseUser.uid).get()
-        return doc.data<User>()
+        return try {
+            val doc = collection.document(firebaseUser.uid).get()
+            doc.data<User>()
+        } catch (e: Exception) {
+            println("FirebaseUserRepository.getCurrentUser error: ${e.message}")
+            null
+        }
     }
 
     override suspend fun updateUserProfile(userId: String, firstName: String, lastName: String, phoneNumber: String, profileImageUrl: String?) {
@@ -73,6 +104,11 @@ class FirebaseUserRepository(private val deviceIdProvider: DeviceIdProvider) : U
     }
 
     override fun observeUser(userId: String): Flow<User?> {
-        return collection.document(userId).snapshots.map { it.data() }
+        return collection.document(userId).snapshots
+            .map { it.data<User>() as User? }
+            .catch { e ->
+                println("FirebaseUserRepository.observeUser error: ${e.message}")
+                emit(null)
+            }
     }
 }

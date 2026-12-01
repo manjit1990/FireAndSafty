@@ -31,7 +31,7 @@ import com.yoga.firesafety.shared.presentation.dashboard.formatWorkOrderDateTime
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.atStartOfDayIn
 import org.koin.compose.viewmodel.koinViewModel
 import kotlinx.coroutines.launch
@@ -371,7 +371,7 @@ fun ScheduleWorkOrderScreen(
                     
                     Button(
                         onClick = {
-                            val now = kotlinx.datetime.Instant.fromEpochMilliseconds(Clock.System.now().toEpochMilliseconds()).toLocalDateTime(TimeZone.currentSystemDefault())
+                            val now = Instant.fromEpochMilliseconds(Clock.System.now().toEpochMilliseconds()).toLocalDateTime(TimeZone.currentSystemDefault())
                             val isToday = selectedDate == now.date.toString()
                             
                             val startParts = selectedStartTime.split(":")
@@ -413,7 +413,7 @@ fun ScheduleWorkOrderScreen(
                                     technicianPhoneNumber = primaryTech.phoneNumber,
                                     scheduledAt = isoStart,
                                     scheduledEnd = isoEnd,
-                                    assignedAt = kotlinx.datetime.Instant.fromEpochMilliseconds(Clock.System.now().toEpochMilliseconds()).toString(),
+                                    assignedAt = Instant.fromEpochMilliseconds(Clock.System.now().toEpochMilliseconds()).toString(),
                                     assignedById = adminId,
                                     assignedByName = adminName,
                                     emergencyContacts = emergencyContacts.toList(),

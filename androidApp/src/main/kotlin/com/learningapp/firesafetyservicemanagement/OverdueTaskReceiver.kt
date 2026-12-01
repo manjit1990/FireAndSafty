@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.SystemClock
 import com.yoga.firesafety.shared.domain.model.checkIfOverdue
 import com.yoga.firesafety.shared.domain.model.checkIfCompletionOverdue
+import com.yoga.firesafety.shared.domain.repository.UserRepository
 import com.yoga.firesafety.shared.domain.repository.WorkOrderRepository
 import com.yoga.firesafety.shared.util.NotificationService
 import kotlinx.coroutines.CoroutineScope
@@ -16,21 +17,27 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
-import kotlinx.datetime.Instant as KotlinxInstant
+import kotlin.time.Instant
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
 class OverdueTaskReceiver : BroadcastReceiver(), KoinComponent {
 
     private val repository: WorkOrderRepository by inject()
+    private val userRepository: UserRepository by inject()
     private val notificationService: NotificationService by inject()
 
     override fun onReceive(context: Context, intent: Intent) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                // Get the current list of work orders (this assumes they are cached or accessible)
+                // Check if user is authenticated before querying Firestore
+                if (userRepository.getCurrentUser() == null) {
+                    println("OverdueTaskReceiver skipped: No authenticated user")
+                    return@launch
+                }
+
                 val workOrders = repository.getWorkOrders().first()
-                val now = KotlinxInstant.fromEpochMilliseconds(Clock.System.now().toEpochMilliseconds())
+                val now: Instant = Clock.System.now()
                 val startOverdueCount = workOrders.count { it.checkIfOverdue(now) }
                 val completionOverdueCount = workOrders.count { it.checkIfCompletionOverdue(now) }
 
@@ -38,7 +45,7 @@ class OverdueTaskReceiver : BroadcastReceiver(), KoinComponent {
                     notificationService.showOverdueNotification(startOverdueCount, completionOverdueCount)
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                println("OverdueTaskReceiver error: ${e.message}")
             } finally {
                 // Reschedule alarm for 5 minutes later safely
                 scheduleNextAlarm(context)

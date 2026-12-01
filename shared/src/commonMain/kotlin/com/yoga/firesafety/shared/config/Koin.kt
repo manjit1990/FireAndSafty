@@ -3,9 +3,11 @@ package com.yoga.firesafety.shared.config
 import com.yoga.firesafety.shared.data.repository.FirebaseWorkOrderRepository
 import com.yoga.firesafety.shared.data.repository.FirebaseUserRepository
 import com.yoga.firesafety.shared.data.repository.SessionRepositoryImpl
+import com.yoga.firesafety.shared.data.repository.FirebaseMessageRepository
 import com.yoga.firesafety.shared.domain.repository.WorkOrderRepository
 import com.yoga.firesafety.shared.domain.repository.UserRepository
 import com.yoga.firesafety.shared.domain.repository.SessionRepository
+import com.yoga.firesafety.shared.domain.repository.MessageRepository
 import com.yoga.firesafety.shared.data.local.DriverFactory
 import com.yoga.firesafety.shared.db.FireSafetyDatabase
 import com.yoga.firesafety.shared.presentation.auth.LoginViewModel
@@ -26,8 +28,8 @@ import org.koin.dsl.module
 
 fun initKoin(appDeclaration: KoinAppDeclaration = {}) =
     startKoin {
-        appDeclaration()
         modules(commonModule)
+        appDeclaration()
     }
 
 val commonModule = module {
@@ -54,11 +56,11 @@ val commonModule = module {
     single<UserRepository> { FirebaseUserRepository(get()) }
     single<SessionRepository> { SessionRepositoryImpl(get()) }
     single<com.yoga.firesafety.shared.domain.repository.TimesheetRepository> { com.yoga.firesafety.shared.data.repository.TimesheetRepositoryImpl(get()) }
+    single<MessageRepository> { FirebaseMessageRepository() }
     factory { LoginViewModel(get(), get()) }
     factory { SignupViewModel(get(), get()) }
     factory { UserManagementViewModel(get(), get()) }
-    factory { WorkOrderViewModel(get(), get()) }
+    factory { WorkOrderViewModel(get(), get(), get(), get()) }
     factory { com.yoga.firesafety.shared.presentation.dashboard.TimesheetViewModel(get(), get(), get()) }
     factory { MainViewModel(get(), get(), get()) }
 }
-

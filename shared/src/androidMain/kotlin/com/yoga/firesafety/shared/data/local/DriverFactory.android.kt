@@ -2,17 +2,19 @@ package com.yoga.firesafety.shared.data.local
 
 import android.content.Context
 import androidx.sqlite.db.SupportSQLiteDatabase
+import app.cash.sqldelight.async.coroutines.synchronous
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import com.yoga.firesafety.shared.db.FireSafetyDatabase
 
 actual class DriverFactory(private val context: Context) {
     actual fun createDriver(): SqlDriver {
+        val schema = FireSafetyDatabase.Schema.synchronous()
         return AndroidSqliteDriver(
-            schema = FireSafetyDatabase.Schema,
+            schema = schema,
             context = context,
             name = "firesafety_v2.db",
-            callback = object : AndroidSqliteDriver.Callback(FireSafetyDatabase.Schema) {
+            callback = object : AndroidSqliteDriver.Callback(schema) {
                 override fun onOpen(db: SupportSQLiteDatabase) {
                     super.onOpen(db)
                     db.execSQL("PRAGMA foreign_keys=ON;")

@@ -2,6 +2,7 @@ package com.yoga.firesafety.shared.domain.model
 
 import kotlinx.serialization.Serializable
 import kotlinx.datetime.*
+import kotlin.time.Instant
 
 @Serializable
 data class EmergencyContact(
@@ -43,7 +44,7 @@ data class WorkOrder(
     val assignedTechnicians: List<AssignedTechnician> = emptyList()
 )
 
-fun WorkOrder.checkIfOverdue(now: kotlinx.datetime.Instant): Boolean {
+fun WorkOrder.checkIfOverdue(now: Instant): Boolean {
     if (status == WorkOrderStatus.COMPLETED || 
         status == WorkOrderStatus.STARTED || 
         status == WorkOrderStatus.IN_PROGRESS) return false
@@ -58,7 +59,7 @@ fun WorkOrder.checkIfOverdue(now: kotlinx.datetime.Instant): Boolean {
     }
 }
 
-fun WorkOrder.checkIfCompletionOverdue(now: kotlinx.datetime.Instant): Boolean {
+fun WorkOrder.checkIfCompletionOverdue(now: Instant): Boolean {
     if (status != WorkOrderStatus.STARTED && 
         status != WorkOrderStatus.IN_PROGRESS) return false
     

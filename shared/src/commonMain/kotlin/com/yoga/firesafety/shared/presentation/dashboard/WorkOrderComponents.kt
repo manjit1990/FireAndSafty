@@ -26,7 +26,7 @@ import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.Instant as KotlinxInstant
+import kotlin.time.Instant as KotlinxInstant
 import kotlinx.datetime.*
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds

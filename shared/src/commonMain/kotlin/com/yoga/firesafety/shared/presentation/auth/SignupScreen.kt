@@ -2,10 +2,12 @@ package com.yoga.firesafety.shared.presentation.auth
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -15,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -54,6 +57,9 @@ fun SignupScreen(
 
     LaunchedEffect(state) {
         when (state) {
+            is SignupState.Loading -> {
+                isLoading = true
+            }
             is SignupState.Success -> {
                 isLoading = false
                 onSignupSuccess((state as SignupState.Success).role)
@@ -61,21 +67,27 @@ fun SignupScreen(
             is SignupState.Error -> {
                 isLoading = false
             }
-            else -> {}
+            else -> {
+                isLoading = false
+            }
         }
     }
+
+    val isCurrentlyLoading = isLoading || state is SignupState.Loading
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF8F9FB))
+            .background(Color(0xFFF8F9FB)),
+        contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 24.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Spacer(modifier = Modifier.height(24.dp))
 
@@ -107,7 +119,7 @@ fun SignupScreen(
             Spacer(modifier = Modifier.height(16.dp))
             
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -120,21 +132,25 @@ fun SignupScreen(
                         value = firstName,
                         onValueChange = { firstName = it },
                         placeholder = "First Name",
-                        icon = Icons.Default.Badge
+                        icon = Icons.Default.Badge,
+                        enabled = !isCurrentlyLoading
                     )
                     
                     ModernSignupField(
                         value = lastName,
                         onValueChange = { lastName = it },
                         placeholder = "Last Name",
-                        icon = Icons.Default.Badge
+                        icon = Icons.Default.Badge,
+                        enabled = !isCurrentlyLoading
                     )
                     
                     ModernSignupField(
                         value = email,
                         onValueChange = { email = it },
                         placeholder = "Email Address",
-                        icon = Icons.Default.Email
+                        icon = Icons.Default.Email,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        enabled = !isCurrentlyLoading
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     
@@ -144,7 +160,7 @@ fun SignupScreen(
                         placeholder = { Text("Password", color = Color(0xFF131A30).copy(alpha = 0.3f)) },
                         leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(20.dp)) },
                         trailingIcon = {
-                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }, enabled = !isCurrentlyLoading) {
                                 Icon(
                                     imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                                     contentDescription = null,
@@ -154,6 +170,8 @@ fun SignupScreen(
                             }
                         },
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        enabled = !isCurrentlyLoading,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         singleLine = true,
@@ -171,11 +189,14 @@ fun SignupScreen(
                         value = phoneNumber,
                         onValueChange = { phoneNumber = it },
                         placeholder = { Text("Phone Number", color = Color(0xFF131A30).copy(alpha = 0.3f)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        enabled = !isCurrentlyLoading,
                         leadingIcon = {
                             Box {
                                 TextButton(
                                     onClick = { showCountryPicker = true }, 
-                                    contentPadding = PaddingValues(horizontal = 8.dp)
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                    enabled = !isCurrentlyLoading
                                 ) {
                                     Text(
                                         text = "${selectedCountry.flag} ${selectedCountry.code}", 
@@ -216,19 +237,21 @@ fun SignupScreen(
                     
                     Button(
                         onClick = { 
-                            isLoading = true
-                            val fullPhoneNumber = "${selectedCountry.code}${phoneNumber}"
-                            viewModel.signup(firstName, lastName, email, password, fullPhoneNumber)
+                            if (email.isNotBlank() && password.isNotBlank() && firstName.isNotBlank() && phoneNumber.isNotBlank()) {
+                                isLoading = true
+                                val fullPhoneNumber = "${selectedCountry.code}${phoneNumber}"
+                                viewModel.signup(firstName, lastName, email, password, fullPhoneNumber)
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
-                        enabled = !isLoading && state !is SignupState.Loading && email.isNotBlank() && password.isNotBlank() && firstName.isNotBlank() && phoneNumber.isNotBlank()
+                        enabled = !isCurrentlyLoading && email.isNotBlank() && password.isNotBlank() && firstName.isNotBlank() && phoneNumber.isNotBlank()
                     ) {
-                        if (isLoading || state is SignupState.Loading) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                        if (isCurrentlyLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Color.White, strokeWidth = 2.5.dp)
                         } else {
                             Text("CREATE ACCOUNT", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                         }
@@ -257,6 +280,7 @@ fun SignupScreen(
             
             TextButton(
                 onClick = onBackToLogin,
+                enabled = !isCurrentlyLoading,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -278,6 +302,41 @@ fun SignupScreen(
             
             Spacer(modifier = Modifier.height(24.dp))
         }
+
+        if (isCurrentlyLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.4f))
+                    .clickable(enabled = false) {},
+                contentAlignment = Alignment.Center
+            ) {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = Color(0xFF3B82F6),
+                            strokeWidth = 3.dp,
+                            modifier = Modifier.size(44.dp)
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "Creating account...",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF131A30)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -286,13 +345,17 @@ fun ModernSignupField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    enabled: Boolean = true
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         placeholder = { Text(placeholder, color = Color(0xFF131A30).copy(alpha = 0.3f)) },
         leadingIcon = { Icon(icon, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(20.dp)) },
+        keyboardOptions = keyboardOptions,
+        enabled = enabled,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         singleLine = true,

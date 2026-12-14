@@ -1,287 +1,470 @@
 package com.yoga.firesafety.shared.presentation.admin
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.RemoveCircleOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.yoga.firesafety.shared.domain.model.Invoice
+import com.yoga.firesafety.shared.domain.model.InvoiceItem
+import com.yoga.firesafety.shared.domain.model.InvoiceStatus
 import com.yoga.firesafety.shared.domain.model.WorkOrder
-import com.yoga.firesafety.shared.domain.model.createDefaultInvoice
 import com.yoga.firesafety.shared.domain.model.formatCurrency
+import com.yoga.firesafety.shared.domain.model.formatPercent
+import com.yoga.firesafety.shared.domain.model.recalculate
 import com.yoga.firesafety.shared.domain.model.toMailToUri
+import com.yoga.firesafety.shared.domain.model.toPdfBytes
+import com.yoga.firesafety.shared.domain.repository.InvoiceRepository
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 @Composable
 fun InvoiceDialog(
     workOrder: WorkOrder,
     onDismiss: () -> Unit
 ) {
-    var invoice by remember { mutableStateOf(workOrder.createDefaultInvoice()) }
-    var customerEmail by remember { mutableStateOf(invoice.customerEmail) }
-    var notes by remember { mutableStateOf(invoice.notes) }
-    val uriHandler = LocalUriHandler.current
+    val repository = koinInject<InvoiceRepository>()
+    val pdfExporter = rememberInvoicePdfExporter()
+    val scope = rememberCoroutineScope()
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    var invoice by remember(workOrder.id) { mutableStateOf<Invoice?>(null) }
+    var isLoading by remember(workOrder.id) { mutableStateOf(true) }
+    var isWorking by remember { mutableStateOf(false) }
+    var saveTaxAsDefault by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(workOrder.id) {
+        isLoading = true
+        runCatching { repository.getOrCreateInvoice(workOrder) }
+            .onSuccess { invoice = it }
+            .onFailure { errorMessage = it.message ?: "Unable to load this invoice." }
+        isLoading = false
+    }
 
     Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        onDismissRequest = { if (!isWorking) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = !isWorking, dismissOnClickOutside = !isWorking)
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .fillMaxHeight(0.85f),
+            modifier = Modifier.fillMaxWidth(0.95f).fillMaxHeight(0.94f),
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(20.dp)
-            ) {
-                // Header Title
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Default.Receipt,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = "Customer Invoice",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Black
-                        )
-                        Text(
-                            text = "${invoice.id} • WO #${workOrder.id}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
-
-                // Scrollable Invoice Body
+            val current = invoice
+            if (isLoading || current == null) {
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Customer & Location Info
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = "JOB DETAILS",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = workOrder.buildingName,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                text = workOrder.address,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Service Type: ${workOrder.type}",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
+                    if (isLoading) CircularProgressIndicator()
+                    Text(errorMessage ?: "Loading invoice…")
+                    errorMessage?.let {
+                        Button(onClick = {
+                            errorMessage = null
+                            scope.launch {
+                                isLoading = true
+                                runCatching { repository.getOrCreateInvoice(workOrder) }
+                                    .onSuccess { invoice = it }
+                                    .onFailure { errorMessage = it.message ?: "Unable to load this invoice." }
+                                isLoading = false
+                            }
+                        }) { Text("Retry") }
                     }
-
-                    // Email Input Field
-                    OutlinedTextField(
-                        value = customerEmail,
-                        onValueChange = { 
-                            customerEmail = it
-                            invoice = invoice.copy(customerEmail = it)
-                        },
-                        label = { Text("Customer Email Address") },
-                        placeholder = { Text("client@example.com") },
-                        leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-                    )
-
-                    // Line Items Table Header
-                    Text(
-                        text = "ITEMIZED CHARGES",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-
-                    // Items List
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            invoice.items.forEachIndexed { index, item ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.Top
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = item.description,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            text = "Qty: ${item.quantity} × \$${formatCurrency(item.unitPrice)}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "\$${formatCurrency(item.totalAmount)}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                if (index < invoice.items.size - 1) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(vertical = 6.dp),
-                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.08f)
-                                    )
-                                }
-                            }
-                        }
+                    TextButton(onClick = onDismiss) { Text("Close") }
+                }
+            } else {
+                val editable = current.status == InvoiceStatus.DRAFT
+                fun updateInvoice(transform: (Invoice) -> Invoice) {
+                    invoice = transform(current).recalculate()
+                    errorMessage = null
+                }
+                fun updateItem(itemId: String, transform: (InvoiceItem) -> InvoiceItem) {
+                    updateInvoice { value ->
+                        value.copy(items = value.items.map { item -> if (item.id == itemId) transform(item) else item })
                     }
-
-                    // Calculation Summary Card
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f))
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("Subtotal", style = MaterialTheme.typography.bodyMedium)
-                                Text("\$${formatCurrency(invoice.subtotal)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("Tax (13% HST)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("\$${formatCurrency(invoice.taxAmount)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("TOTAL DUE", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-                                Text("\$${formatCurrency(invoice.totalAmount)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
-                            }
+                }
+                fun saveDraft(onSuccess: (Invoice) -> Unit) {
+                    if (!editable || isWorking) return
+                    scope.launch {
+                        isWorking = true
+                        errorMessage = null
+                        runCatching {
+                            val saved = repository.saveDraft(current.recalculate())
+                            if (saveTaxAsDefault) repository.saveBillingSettings(saved.taxName, saved.taxRate)
+                            saved
+                        }.onSuccess {
+                            invoice = it
+                            onSuccess(it)
+                        }.onFailure {
+                            errorMessage = it.message ?: "Unable to save the invoice."
                         }
+                        isWorking = false
                     }
-
-                    // Notes / Terms Field
-                    OutlinedTextField(
-                        value = notes,
-                        onValueChange = {
-                            notes = it
-                            invoice = invoice.copy(notes = it)
-                        },
-                        label = { Text("Payment Terms / Notes") },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        minLines = 2,
-                        maxLines = 3
-                    )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Bottom Action Buttons
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(12.dp)
+                Column(modifier = Modifier.fillMaxHeight().padding(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("CANCEL", fontWeight = FontWeight.Bold)
+                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                            Icon(Icons.Default.Receipt, contentDescription = null, modifier = Modifier.padding(10.dp), tint = MaterialTheme.colorScheme.primary)
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Invoice", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                            Text(if (current.id.isBlank()) "Preparing number…" else current.id, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        InvoiceStatusPill(current.status)
                     }
 
-                    Button(
-                        onClick = {
-                            val finalInvoice = invoice.copy(
-                                customerEmail = customerEmail.trim(),
-                                notes = notes.trim()
-                            )
-                            val mailtoUri = finalInvoice.toMailToUri()
-                            try {
-                                uriHandler.openUri(mailtoUri)
-                            } catch (e: Exception) {
-                                println("InvoiceDialog email send error: ${e.message}")
-                            }
-                            onDismiss()
-                        },
-                        modifier = Modifier.weight(1.5f).height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                    Column(
+                        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("SEND EMAIL", fontWeight = FontWeight.Bold)
+                        InvoiceSectionTitle("Billing profile")
+                        OutlinedTextField(
+                            value = current.customerName,
+                            onValueChange = { value -> updateInvoice { it.copy(customerName = value) } },
+                            label = { Text("Customer / billing name") },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = editable && !isWorking,
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = current.customerEmail,
+                            onValueChange = { value -> updateInvoice { it.copy(customerEmail = value) } },
+                            label = { Text("Billing email") },
+                            leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = editable && !isWorking,
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                        )
+                        OutlinedTextField(
+                            value = current.customerAddress,
+                            onValueChange = { value -> updateInvoice { it.copy(customerAddress = value) } },
+                            label = { Text("Billing address") },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = editable && !isWorking,
+                            minLines = 2
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = current.issueDate,
+                                onValueChange = { value -> updateInvoice { it.copy(issueDate = value) } },
+                                label = { Text("Issue date") },
+                                modifier = Modifier.weight(1f),
+                                enabled = editable && !isWorking,
+                                singleLine = true
+                            )
+                            OutlinedTextField(
+                                value = current.dueDate,
+                                onValueChange = { value -> updateInvoice { it.copy(dueDate = value) } },
+                                label = { Text("Due date") },
+                                modifier = Modifier.weight(1f),
+                                enabled = editable && !isWorking,
+                                singleLine = true
+                            )
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Line items", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            TextButton(
+                                enabled = editable && !isWorking,
+                                onClick = {
+                                    val next = (current.items.maxOfOrNull { it.id.substringAfterLast('-').toIntOrNull() ?: 0 } ?: 0) + 1
+                                    updateInvoice { it.copy(items = it.items + InvoiceItem("ITEM-" + next, "", 1, 0.0, 0.0)) }
+                                }
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null)
+                                Text("Add item")
+                            }
+                        }
+
+                        current.items.forEach { item ->
+                            Card(
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        OutlinedTextField(
+                                            value = item.description,
+                                            onValueChange = { value -> updateItem(item.id) { it.copy(description = value) } },
+                                            label = { Text("Description") },
+                                            modifier = Modifier.weight(1f),
+                                            enabled = editable && !isWorking,
+                                            singleLine = true
+                                        )
+                                        IconButton(
+                                            enabled = editable && !isWorking && current.items.size > 1,
+                                            onClick = { updateInvoice { it.copy(items = it.items.filterNot { row -> row.id == item.id }) } }
+                                        ) {
+                                            Icon(Icons.Default.RemoveCircleOutline, contentDescription = "Remove line item")
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedTextField(
+                                            value = item.quantity.toString(),
+                                            onValueChange = { value ->
+                                                value.toIntOrNull()?.let { count -> updateItem(item.id) { it.copy(quantity = count.coerceAtLeast(0)) } }
+                                            },
+                                            label = { Text("Qty") },
+                                            modifier = Modifier.weight(0.7f),
+                                            enabled = editable && !isWorking,
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                        )
+                                        OutlinedTextField(
+                                            value = formatCurrency(item.unitPrice),
+                                            onValueChange = { value ->
+                                                value.toDoubleOrNull()?.let { rate -> updateItem(item.id) { it.copy(unitPrice = rate.coerceAtLeast(0.0)) } }
+                                            },
+                                            label = { Text("Rate") },
+                                            modifier = Modifier.weight(1.3f),
+                                            enabled = editable && !isWorking,
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                                        )
+                                        Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(1f).padding(top = 8.dp)) {
+                                            Text("Amount", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(formatCurrency(item.totalAmount), fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        InvoiceSectionTitle("Tax and totals")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = current.taxName,
+                                onValueChange = { value -> updateInvoice { it.copy(taxName = value) } },
+                                label = { Text("Tax name") },
+                                modifier = Modifier.weight(1.2f),
+                                enabled = editable && !isWorking,
+                                singleLine = true
+                            )
+                            OutlinedTextField(
+                                value = formatPercent(current.taxRate).removeSuffix("%"),
+                                onValueChange = { value ->
+                                    value.toDoubleOrNull()?.let { percent -> updateInvoice { it.copy(taxRate = percent / 100.0) } }
+                                },
+                                label = { Text("Tax rate (%)") },
+                                modifier = Modifier.weight(0.8f),
+                                enabled = editable && !isWorking,
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = saveTaxAsDefault, onCheckedChange = { saveTaxAsDefault = it }, enabled = editable && !isWorking)
+                            Text("Use this tax setting for future invoices", style = MaterialTheme.typography.bodySmall)
+                        }
+                        InvoiceTotals(current)
+                        OutlinedTextField(
+                            value = current.notes,
+                            onValueChange = { value -> updateInvoice { it.copy(notes = value) } },
+                            label = { Text("Payment terms / notes") },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = editable && !isWorking,
+                            minLines = 2,
+                            maxLines = 4
+                        )
+                        errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                if (editable) {
+                                    saveDraft { saved ->
+                                        runCatching { pdfExporter.export(saved.id + ".pdf", saved.toPdfBytes()) }
+                                            .onFailure { errorMessage = it.message ?: "Unable to export the PDF." }
+                                    }
+                                } else {
+                                    runCatching { pdfExporter.export(current.id + ".pdf", current.toPdfBytes()) }
+                                        .onFailure { errorMessage = it.message ?: "Unable to export the PDF." }
+                                }
+                            },
+                            enabled = !isWorking && current.id.isNotBlank(),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.PictureAsPdf, contentDescription = null)
+                            Spacer(Modifier.width(5.dp))
+                            Text("PDF")
+                        }
+                        OutlinedButton(
+                            onClick = { saveDraft { } },
+                            enabled = editable && !isWorking,
+                            modifier = Modifier.weight(1.2f)
+                        ) {
+                            Text("Save draft")
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = onDismiss, enabled = !isWorking, modifier = Modifier.weight(1f)) { Text("Close") }
+                        when (current.status) {
+                            InvoiceStatus.DRAFT -> {
+                                OutlinedButton(
+                                    onClick = {
+                                        saveDraft { saved ->
+                                            runCatching { uriHandler.openUri(saved.toMailToUri()) }
+                                                .onFailure { errorMessage = it.message ?: "Unable to open the email app." }
+                                        }
+                                    },
+                                    enabled = !isWorking,
+                                    modifier = Modifier.weight(1.4f)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Prepare email")
+                                }
+                                Button(
+                                    onClick = {
+                                        saveDraft { saved ->
+                                            scope.launch {
+                                                isWorking = true
+                                                runCatching { repository.markSent(saved.workOrderId) }
+                                                    .onSuccess { invoice = it }
+                                                    .onFailure { errorMessage = it.message ?: "Unable to update invoice status." }
+                                                isWorking = false
+                                            }
+                                        }
+                                    },
+                                    enabled = !isWorking,
+                                    modifier = Modifier.weight(1.1f)
+                                ) { Text("Mark sent") }
+                            }
+                            InvoiceStatus.SENT -> Button(
+                                onClick = {
+                                    scope.launch {
+                                        isWorking = true
+                                        runCatching { repository.markPaid(current.workOrderId) }
+                                            .onSuccess { invoice = it }
+                                            .onFailure { errorMessage = it.message ?: "Unable to record payment." }
+                                        isWorking = false
+                                    }
+                                },
+                                enabled = !isWorking,
+                                modifier = Modifier.weight(1.2f)
+                            ) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null)
+                                Spacer(Modifier.width(5.dp))
+                                Text("Mark paid")
+                            }
+                            else -> Text("Payment recorded", modifier = Modifier.weight(2f), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (isWorking) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Saving invoice…", style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun InvoiceSectionTitle(title: String) {
+    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+}
+
+@Composable
+private fun InvoiceTotals(invoice: Invoice) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f))
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            TotalRow("Subtotal", formatCurrency(invoice.subtotal))
+            TotalRow(invoice.taxName + " (" + formatPercent(invoice.taxRate) + ")", formatCurrency(invoice.taxAmount))
+            HorizontalDivider()
+            TotalRow("Total due", formatCurrency(invoice.totalAmount), emphasized = true)
+        }
+    }
+}
+
+@Composable
+private fun TotalRow(label: String, value: String, emphasized: Boolean = false) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, fontWeight = if (emphasized) FontWeight.Black else FontWeight.Normal)
+        Text(value, fontWeight = if (emphasized) FontWeight.Black else FontWeight.Bold, color = if (emphasized) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+private fun InvoiceStatusPill(status: InvoiceStatus) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = when (status) {
+            InvoiceStatus.DRAFT -> MaterialTheme.colorScheme.surfaceVariant
+            InvoiceStatus.SENT -> MaterialTheme.colorScheme.secondaryContainer
+            InvoiceStatus.PAID -> MaterialTheme.colorScheme.primaryContainer
+            InvoiceStatus.CANCELLED -> MaterialTheme.colorScheme.errorContainer
+        }
+    ) {
+        Text(status.name, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
     }
 }

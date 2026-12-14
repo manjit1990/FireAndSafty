@@ -1,0 +1,77 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && firestore.exists(
+        /databases/(default)/documents/users/$(request.auth.uid)
+      ) && (
+        firestore.get(
+          /databases/(default)/documents/users/$(request.auth.uid)
+        ).data.isAdmin == true ||
+        firestore.get(
+          /databases/(default)/documents/users/$(request.auth.uid)
+        ).data.role in ['SUPERADMIN', 'SUPER_ADMIN', 'ADMIN', 'SUBADMIN', 'SUB_ADMIN']
+      );
+    }
+
+    function canDispatch() {
+      return isAdmin() || (signedIn() &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'DISPATCHER');
+    }
+
+    function hasValidMediaType() {
+      return request.resource.size < 100 * 1024 * 1024 &&
+        (request.resource.contentType.matches('image/.*') ||
+          request.resource.contentType.matches('video/.*'));
+    }
+
+    function canReadWorkOrderMedia(orderId) {
+      let orderPath = /databases/(default)/documents/work_orders/$(orderId);
+      let orderData = firestore.get(orderPath).data;
+      return signedIn() && firestore.exists(orderPath) &&
+        (canDispatch() || orderData.technicianId == request.auth.uid ||
+          (orderData.keys().hasAny(['assignedTechnicianIds']) &&
+            orderData.assignedTechnicianIds.hasAny([request.auth.uid])));
+    }
+
+    function canReadMessageMedia(messageId) {
+      let messagePath = /databases/(default)/documents/messages/$(messageId);
+      let message = firestore.get(messagePath).data;
+      return signedIn() && firestore.exists(messagePath) &&
+        (canDispatch() || message.senderId == request.auth.uid ||
+          message.recipientId == request.auth.uid || message.recipientId == 'ALL');
+    }
+
+    match /workOrderMedia/{orderId}/{userId}/{fileName} {
+      allow read: if canReadWorkOrderMedia(orderId);
+      allow create: if signedIn() && request.auth.uid == userId &&
+        canReadWorkOrderMedia(orderId) && hasValidMediaType();
+      allow update, delete: if false;
+    }
+
+    match /messageMedia/{messageId}/{userId}/{fileName} {
+      allow read: if canReadMessageMedia(messageId);
+      // Uploads happen before the message document is sent. The object is
+      // private to its uploader until the parent message is created.
+      allow create: if signedIn() && request.auth.uid == userId && hasValidMediaType();
+      allow update, delete: if false;
+    }
+
+    match /completionMedia/{userId}/{filePath=**} {
+      // Until media paths are migrated to work-order scoped objects, only the
+      // uploader and dispatch administrators may access existing attachments.
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.size < 100 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*')
+          || request.resource.contentType.matches('video/.*'));
+      allow update, delete: if false;
+    }
+  }
+}

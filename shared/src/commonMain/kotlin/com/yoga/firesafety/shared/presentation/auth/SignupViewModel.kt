@@ -26,8 +26,8 @@ class SignupViewModel(
         viewModelScope.launch {
             _uiState.value = SignupState.Loading
             try {
-                // For testing/demo: If email contains "admin", register as ADMIN
-                val role = if (email.lowercase().contains("admin")) Role.ADMIN else Role.TECHNICIAN
+                // Self-service signups are technicians; admins are assigned by an existing admin.
+                val role = Role.TECHNICIAN
                 
                 val user = userRepository.register(firstName, lastName, email, password, role, phoneNumber)
                 
@@ -36,7 +36,21 @@ class SignupViewModel(
                 
                 _uiState.value = SignupState.Success(user.role)
             } catch (e: Exception) {
-                _uiState.value = SignupState.Error(e.message ?: "Registration failed")
+                println("Signup Error Details: ${e.message}")
+                val friendlyMessage = when {
+                    e.message?.contains("network", ignoreCase = true) == true || 
+                    e.message?.contains("unreachable", ignoreCase = true) == true ||
+                    e.message?.contains("timeout", ignoreCase = true) == true -> 
+                        "Network error: Please check your internet connection and try again."
+                    e.message?.contains("email-already-in-use", ignoreCase = true) == true -> 
+                        "This email address is already registered. Please sign in instead."
+                    e.message?.contains("weak-password", ignoreCase = true) == true -> 
+                        "Password is too weak. Please use at least 6 characters."
+                    e.message?.contains("invalid-email", ignoreCase = true) == true -> 
+                        "Please enter a valid email address."
+                    else -> e.message ?: "Registration failed. Please try again."
+                }
+                _uiState.value = SignupState.Error(friendlyMessage)
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.yoga.firesafety.shared.presentation.admin
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -22,6 +23,8 @@ import com.yoga.firesafety.shared.domain.model.AssignedTechnician
 import com.yoga.firesafety.shared.domain.model.EmergencyContact
 import com.yoga.firesafety.shared.domain.model.Role
 import com.yoga.firesafety.shared.domain.model.User
+import com.yoga.firesafety.shared.domain.model.WorkOrder
+import com.yoga.firesafety.shared.domain.model.WorkOrderStatus
 import com.yoga.firesafety.shared.presentation.MainViewModel
 import com.yoga.firesafety.shared.presentation.AuthState
 import com.yoga.firesafety.shared.presentation.dashboard.AssignmentState
@@ -31,6 +34,10 @@ import com.yoga.firesafety.shared.presentation.dashboard.formatWorkOrderDateTime
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.plus
 import kotlin.time.Instant
 import kotlinx.datetime.atStartOfDayIn
 import org.koin.compose.viewmodel.koinViewModel
@@ -63,10 +70,20 @@ fun ScheduleWorkOrderScreen(
     val technicians = allUsers.filter { it.role == Role.TECHNICIAN }
     val assignmentState by workOrderViewModel.assignmentState.collectAsState()
     
+    val nowLocal = remember {
+        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+    }
+
     val selectedTechnicians = remember { mutableStateListOf<User>() }
     var selectedDate by remember { mutableStateOf("") }
     var selectedStartTime by remember { mutableStateOf("") }
     var selectedEndTime by remember { mutableStateOf("") }
+    val selectedSlotStart = remember(selectedDate, selectedStartTime) {
+        parseScheduleSlotDateTime(selectedDate, selectedStartTime)
+    }
+    val selectedSlotEnd = remember(selectedDate, selectedEndTime) {
+        parseScheduleSlotDateTime(selectedDate, selectedEndTime)
+    }
     
     val emergencyContacts = remember { mutableStateListOf<EmergencyContact>() }
     var newContactName by remember { mutableStateOf("") }
@@ -76,18 +93,45 @@ fun ScheduleWorkOrderScreen(
     var showStartTimePicker by remember { mutableStateOf(false) }
     var showEndTimePicker by remember { mutableStateOf(false) }
     
+    val initialDateMillis = remember(nowLocal) {
+        nowLocal.date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+    }
+
     val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = initialDateMillis,
         selectableDates = object : SelectableDates {
             override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                val today = Clock.System.now().toEpochMilliseconds()
-                return utcTimeMillis >= today - 86400000 
+                val todayStartUtc = nowLocal.date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+                return utcTimeMillis >= todayStartUtc - 86400000L
             }
         }
     )
-    val startTimePickerState = rememberTimePickerState()
-    val endTimePickerState = rememberTimePickerState()
+
+    val startTimePickerState = rememberTimePickerState(
+        initialHour = nowLocal.hour,
+        initialMinute = (nowLocal.minute / 5) * 5
+    )
+
+    val endTimePickerState = rememberTimePickerState(
+        initialHour = (nowLocal.hour + 1) % 24,
+        initialMinute = (nowLocal.minute / 5) * 5
+    )
+
     val isAssigning = assignmentState is AssignmentState.Loading
     val assignmentError = (assignmentState as? AssignmentState.Error)?.message
+    val selectedConflictTechnician = if (selectedSlotStart != null && selectedSlotEnd != null && selectedSlotEnd > selectedSlotStart) {
+        selectedTechnicians.firstOrNull { tech ->
+            findTechnicianScheduleConflict(
+                workOrders = workOrders,
+                technicianId = tech.id,
+                currentOrderId = orderId,
+                requestedStart = selectedSlotStart,
+                requestedEnd = selectedSlotEnd
+            ) != null
+        }
+    } else {
+        null
+    }
     
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -95,9 +139,32 @@ fun ScheduleWorkOrderScreen(
     LaunchedEffect(order?.id, order?.technicianId, order?.assignedTechnicians, order?.scheduledAt, order?.scheduledEnd, order?.emergencyContacts, technicians) {
         if (order == null) return@LaunchedEffect
 
-        selectedDate = order.scheduledAt?.substringBefore("T").orEmpty()
-        selectedStartTime = order.scheduledAt?.substringAfter("T", "")?.take(5).orEmpty()
-        selectedEndTime = order.scheduledEnd?.substringAfter("T", "")?.take(5).orEmpty()
+        val schedDate = order.scheduledAt?.substringBefore("T").orEmpty()
+        val schedStart = order.scheduledAt?.substringAfter("T", "")?.take(5).orEmpty()
+        val schedEnd = order.scheduledEnd?.substringAfter("T", "")?.take(5).orEmpty()
+
+        selectedDate = if (schedDate.isNotBlank()) {
+            schedDate
+        } else {
+            nowLocal.date.toString()
+        }
+
+        selectedStartTime = if (schedStart.isNotBlank()) {
+            schedStart
+        } else {
+            val h = nowLocal.hour.toString().padStart(2, '0')
+            val m = ((nowLocal.minute / 5) * 5).toString().padStart(2, '0')
+            "$h:$m"
+        }
+
+        selectedEndTime = if (schedEnd.isNotBlank()) {
+            schedEnd
+        } else {
+            val nextHour = (nowLocal.hour + 1) % 24
+            val h = nextHour.toString().padStart(2, '0')
+            val m = ((nowLocal.minute / 5) * 5).toString().padStart(2, '0')
+            "$h:$m"
+        }
         
         if (selectedTechnicians.isEmpty() && technicians.isNotEmpty()) {
             if (!order.assignedTechnicians.isNullOrEmpty()) {
@@ -116,12 +183,13 @@ fun ScheduleWorkOrderScreen(
 
     LaunchedEffect(assignmentState) {
         if (assignmentState is AssignmentState.Success) {
-            workOrderViewModel.clearAssignmentState()
             onAssigned()
+            workOrderViewModel.clearAssignmentState()
         }
     }
 
-    Scaffold(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text("Schedule Task", fontWeight = FontWeight.ExtraBold) },
@@ -152,7 +220,11 @@ fun ScheduleWorkOrderScreen(
             ) {
                 // Admin Info Header
                 Card(
-                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    modifier = Modifier
+                        .widthIn(max = 960.dp)
+                        .fillMaxWidth()
+                        .align(Alignment.CenterHorizontally)
+                        .padding(20.dp),
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
                     elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
@@ -180,7 +252,11 @@ fun ScheduleWorkOrderScreen(
 
                 // Task Summary Card
                 Card(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    modifier = Modifier
+                        .widthIn(max = 960.dp)
+                        .fillMaxWidth()
+                        .align(Alignment.CenterHorizontally)
+                        .padding(horizontal = 20.dp),
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -236,19 +312,57 @@ fun ScheduleWorkOrderScreen(
                             technicians.forEach { tech ->
                                 val techName = "${tech.firstName} ${tech.lastName}".trim().ifEmpty { tech.email }
                                 val isSelected = selectedTechnicians.any { it.id == tech.id }
+                                val conflictingOrder = remember(workOrders, tech.id, selectedSlotStart, selectedSlotEnd, orderId) {
+                                    val requestedStart = selectedSlotStart
+                                    val requestedEnd = selectedSlotEnd
+                                    if (requestedStart != null && requestedEnd != null && requestedEnd > requestedStart) {
+                                        findTechnicianScheduleConflict(
+                                            workOrders = workOrders,
+                                            technicianId = tech.id,
+                                            currentOrderId = orderId,
+                                            requestedStart = requestedStart,
+                                            requestedEnd = requestedEnd
+                                        )
+                                    } else {
+                                        null
+                                    }
+                                }
+                                val hasScheduleConflict = conflictingOrder != null
+
+                                val todayTaskCount = remember(workOrders, tech.id, selectedDate) {
+                                    val dateToCheck = if (selectedDate.isNotBlank()) selectedDate else nowLocal.date.toString()
+                                    workOrders.count { order ->
+                                        val isAssignedToTech = order.technicianId == tech.id || order.assignedTechnicians.any { it.id == tech.id }
+                                        val isForDate = order.scheduledAt?.startsWith(dateToCheck) == true ||
+                                            (order.scheduledAt.isNullOrBlank() && order.assignedAt?.startsWith(dateToCheck) == true)
+                                        isAssignedToTech && isForDate
+                                    }
+                                }
+
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
+                                        .clickable(enabled = !hasScheduleConflict || isSelected) {
                                             if (isSelected) {
                                                 selectedTechnicians.removeAll { it.id == tech.id }
-                                            } else {
+                                            } else if (!hasScheduleConflict) {
                                                 selectedTechnicians.add(tech)
                                             }
                                         },
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surface,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                                    color = when {
+                                        hasScheduleConflict -> Color(0xFFFFF7ED)
+                                        isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                                        else -> MaterialTheme.colorScheme.surface
+                                    },
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        when {
+                                            hasScheduleConflict -> Color(0xFFF97316).copy(alpha = 0.65f)
+                                            isSelected -> MaterialTheme.colorScheme.primary
+                                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                                        }
+                                    )
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(12.dp),
@@ -258,9 +372,12 @@ fun ScheduleWorkOrderScreen(
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                             Checkbox(
                                                 checked = isSelected,
+                                                enabled = !hasScheduleConflict || isSelected,
                                                 onCheckedChange = { checked ->
                                                     if (checked) {
-                                                        if (!selectedTechnicians.any { it.id == tech.id }) selectedTechnicians.add(tech)
+                                                        if (!hasScheduleConflict && !selectedTechnicians.any { it.id == tech.id }) {
+                                                            selectedTechnicians.add(tech)
+                                                        }
                                                     } else {
                                                         selectedTechnicians.removeAll { it.id == tech.id }
                                                     }
@@ -268,7 +385,48 @@ fun ScheduleWorkOrderScreen(
                                             )
                                             Text(techName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                         }
-                                        Text(tech.phoneNumber, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            Text(tech.phoneNumber, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            if (hasScheduleConflict) {
+                                                Text(
+                                                    text = "Busy at this time",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = Color(0xFFC2410C),
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1
+                                                )
+                                            } else {
+                                                Surface(
+                                                    color = if (todayTaskCount > 0) Color(0xFFEFF6FF) else Color(0xFFF8FAFC),
+                                                    shape = RoundedCornerShape(100.dp),
+                                                    border = BorderStroke(1.dp, if (todayTaskCount > 0) Color(0xFF2563EB).copy(alpha = 0.3f) else Color(0xFFCBD5E1))
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Event,
+                                                            contentDescription = null,
+                                                            tint = if (todayTaskCount > 0) Color(0xFF2563EB) else Color(0xFF64748B),
+                                                            modifier = Modifier.size(11.dp)
+                                                        )
+                                                        Text(
+                                                            text = if (todayTaskCount == 1) "1 Task Today" else "$todayTaskCount Tasks Today",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = if (todayTaskCount > 0) Color(0xFF1D4ED8) else Color(0xFF64748B),
+                                                            fontWeight = FontWeight.Bold,
+                                                            fontSize = 10.sp,
+                                                            maxLines = 1,
+                                                            softWrap = false
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -292,14 +450,14 @@ fun ScheduleWorkOrderScreen(
                         SchedulingPickerCard(
                             modifier = Modifier.weight(1f),
                             label = "Arrival",
-                            value = if (selectedStartTime.isEmpty()) "Start" else selectedStartTime,
+                            value = if (selectedStartTime.isEmpty()) "Start" else formatTimeForDisplay(selectedStartTime),
                             icon = Icons.Default.AccessTime,
                             onClick = { showStartTimePicker = true }
                         )
                         SchedulingPickerCard(
                             modifier = Modifier.weight(1f),
                             label = "Departure",
-                            value = if (selectedEndTime.isEmpty()) "End" else selectedEndTime,
+                            value = if (selectedEndTime.isEmpty()) "End" else formatTimeForDisplay(selectedEndTime),
                             icon = Icons.Default.AccessTime,
                             onClick = { showEndTimePicker = true }
                         )
@@ -394,6 +552,28 @@ fun ScheduleWorkOrderScreen(
                                 }
                             }
 
+                            val requestedStart = selectedSlotStart
+                            val requestedEnd = selectedSlotEnd
+                            if (requestedStart == null || requestedEnd == null || requestedEnd <= requestedStart) {
+                                scope.launch { snackbarHostState.showSnackbar("Choose a valid date and time range") }
+                                return@Button
+                            }
+
+                            val conflictingTech = selectedTechnicians.firstOrNull { tech ->
+                                findTechnicianScheduleConflict(
+                                    workOrders = workOrders,
+                                    technicianId = tech.id,
+                                    currentOrderId = orderId,
+                                    requestedStart = requestedStart,
+                                    requestedEnd = requestedEnd
+                                ) != null
+                            }
+                            if (conflictingTech != null) {
+                                val name = "${conflictingTech.firstName} ${conflictingTech.lastName}".trim().ifEmpty { conflictingTech.email }
+                                scope.launch { snackbarHostState.showSnackbar("$name already has a task scheduled during this time") }
+                                return@Button
+                            }
+
                             if (selectedTechnicians.isNotEmpty()) {
                                 val primaryTech = selectedTechnicians.first()
                                 val techNames = selectedTechnicians.joinToString(", ") { "${it.firstName} ${it.lastName}".trim() }
@@ -417,13 +597,16 @@ fun ScheduleWorkOrderScreen(
                                     assignedById = adminId,
                                     assignedByName = adminName,
                                     emergencyContacts = emergencyContacts.toList(),
-                                    assignedTechnicians = assignedTechsModels
+                                    assignedTechnicians = assignedTechsModels,
+                                    scheduledStartEpochMs = requestedStart.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
+                                    scheduledEndEpochMs = requestedEnd.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
+                                    scheduledTimeZone = TimeZone.currentSystemDefault().id
                                 )
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(64.dp),
                         shape = RoundedCornerShape(20.dp),
-                        enabled = !isAssigning && selectedTechnicians.isNotEmpty() && selectedDate.isNotEmpty() && selectedStartTime.isNotEmpty() && selectedEndTime.isNotEmpty(),
+                        enabled = !isAssigning && selectedTechnicians.isNotEmpty() && selectedDate.isNotEmpty() && selectedStartTime.isNotEmpty() && selectedEndTime.isNotEmpty() && selectedConflictTechnician == null,
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp)
                     ) {
@@ -436,6 +619,15 @@ fun ScheduleWorkOrderScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                         }
                         Text(if (isAssigning) "DISPATCHING" else "DISPATCH TECHNICIAN", fontWeight = FontWeight.ExtraBold, letterSpacing = 1.25.sp)
+                    }
+                    if (selectedConflictTechnician != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        val busyName = "${selectedConflictTechnician.firstName} ${selectedConflictTechnician.lastName}".trim().ifEmpty { selectedConflictTechnician.email }
+                        Text(
+                            text = "$busyName is already assigned during this time. Choose another technician or time slot.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFC2410C)
+                        )
                     }
                     if (assignmentError != null) {
                         Spacer(modifier = Modifier.height(12.dp))
@@ -458,7 +650,7 @@ fun ScheduleWorkOrderScreen(
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let {
                         val date = Instant.fromEpochMilliseconds(it)
-                            .toLocalDateTime(TimeZone.currentSystemDefault())
+                            .toLocalDateTime(TimeZone.UTC)
                             .date
                         selectedDate = date.toString()
                     }
@@ -511,6 +703,42 @@ fun ScheduleWorkOrderScreen(
             }
         ) {
             TimePicker(state = endTimePickerState)
+        }
+    }
+
+        if (isAssigning) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.4f))
+                    .clickable(enabled = false) {},
+                contentAlignment = Alignment.Center
+            ) {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary,
+                            strokeWidth = 3.dp,
+                            modifier = Modifier.size(44.dp)
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "Dispatching Technician...",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -620,4 +848,65 @@ fun TimePickerDialog(
         shape = RoundedCornerShape(28.dp),
         tonalElevation = 6.dp
     )
+}
+
+fun formatTimeForDisplay(time24: String): String {
+    if (time24.isBlank() || !time24.contains(":")) return time24
+    return try {
+        val parts = time24.split(":")
+        val hour = parts[0].toInt()
+        val min = parts[1].padStart(2, '0')
+        val amPm = if (hour >= 12) "PM" else "AM"
+        val hour12 = if (hour == 0) 12 else if (hour > 12) hour - 12 else hour
+        "$hour12:$min $amPm"
+    } catch (_: Exception) {
+        time24
+    }
+}
+
+private fun parseScheduleSlotDateTime(date: String, time: String): LocalDateTime? {
+    if (date.isBlank() || time.isBlank()) return null
+    return runCatching { LocalDateTime.parse("${date}T${time}:00") }.getOrNull()
+}
+
+private fun parseWorkOrderDateTime(value: String?): LocalDateTime? {
+    if (value.isNullOrBlank()) return null
+    return runCatching { LocalDateTime.parse(value.take(19)) }.getOrNull()
+}
+
+private fun oneHourAfter(start: LocalDateTime): LocalDateTime {
+    val nextDate = if (start.hour == 23) start.date.plus(DatePeriod(days = 1)) else start.date
+    val nextHour = ((start.hour + 1) % 24).toString().padStart(2, '0')
+    val minute = start.minute.toString().padStart(2, '0')
+    val second = start.second.toString().padStart(2, '0')
+    return LocalDateTime.parse("${nextDate}T$nextHour:$minute:$second")
+}
+
+private fun findTechnicianScheduleConflict(
+    workOrders: List<WorkOrder>,
+    technicianId: String,
+    currentOrderId: String,
+    requestedStart: LocalDateTime,
+    requestedEnd: LocalDateTime
+): WorkOrder? {
+    return workOrders.firstOrNull { existingOrder ->
+        if (
+            existingOrder.id == currentOrderId ||
+            existingOrder.status == WorkOrderStatus.COMPLETED ||
+            existingOrder.status == WorkOrderStatus.CANCELLED
+        ) {
+            false
+        } else {
+            val isAssignedToTechnician = existingOrder.technicianId == technicianId ||
+                existingOrder.assignedTechnicians.any { it.id == technicianId }
+            val existingStart = parseWorkOrderDateTime(existingOrder.scheduledAt)
+            if (!isAssignedToTechnician || existingStart == null) {
+                false
+            } else {
+                val existingEnd = parseWorkOrderDateTime(existingOrder.scheduledEnd)
+                    ?: oneHourAfter(existingStart)
+                requestedStart < existingEnd && existingStart < requestedEnd
+            }
+        }
+    }
 }

@@ -41,7 +41,31 @@ data class WorkOrder(
     val completionQuestions: Map<String, String> = emptyMap(),
     val completedAt: String? = null,
     val emergencyContacts: List<EmergencyContact> = emptyList(),
-    val assignedTechnicians: List<AssignedTechnician> = emptyList()
+    val assignedTechnicians: List<AssignedTechnician> = emptyList(),
+    // Kept as a flat list so Firestore rules and technician-scoped queries can
+    // authorize multi-technician assignments without trusting client filters.
+    val assignedTechnicianIds: List<String> = emptyList(),
+    val siteInstructions: String? = null,
+    val keyboxCode: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val requiredCertifications: List<String> = emptyList(),
+    val scheduledStartEpochMs: Long? = null,
+    val scheduledEndEpochMs: Long? = null,
+    val scheduledTimeZone: String? = null
+)
+
+@Serializable
+data class WorkOrderNote(
+    val id: String = "",
+    val authorId: String = "",
+    val authorName: String = "",
+    val createdAt: String = "",
+    val updatedAt: String? = null,
+    val updatedByName: String? = null,
+    val text: String = "",
+    val photos: List<String> = emptyList(),
+    val videos: List<String> = emptyList()
 )
 
 fun WorkOrder.checkIfOverdue(now: Instant): Boolean {

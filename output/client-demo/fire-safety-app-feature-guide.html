@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fire Safety Service Management - Admin and Technician Feature Guide</title>
+<style>
+:root{--navy:#111b31;--blue:#2864ee;--blue-pale:#edf3ff;--ink:#1d2b3f;--muted:#66758d;--line:#dce5f0;--paper:#f5f8fc;--green:#087e69;--green-pale:#e9f8f3;--orange:#c57b17}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#e7edf5;color:var(--ink);font-family:Inter,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.stage{position:relative;width:100vw;height:100vh;overflow:hidden}
+.slide{position:absolute;inset:0;display:none;grid-template-columns:1.08fr .92fr;align-items:center;gap:4vw;padding:5vh 6vw;background:linear-gradient(135deg,#f8fafd,#f1f5fb);overflow:hidden}
+.slide.active{display:grid}
+.slide:after{content:"";position:absolute;inset:auto 0 0;height:7px;background:linear-gradient(90deg,#c92f2b 0 10%,var(--blue) 10% 100%)}
+.cover{display:flex;flex-direction:column;justify-content:center;background:radial-gradient(circle at 82% 45%,#e6edff 0,#e6edff 24%,transparent 24.2%),linear-gradient(135deg,#f9fbff,#edf3fb)}
+.slide.cover{display:none}.slide.cover.active{display:flex}.cover.active{align-items:flex-start}
+.cover-copy{position:relative;z-index:2;width:59%;max-width:790px}
+.brand{display:flex;align-items:center;gap:16px;margin-bottom:4vh}
+.brand img{width:64px;height:64px;border-radius:16px;box-shadow:0 8px 22px #12213c22}
+.brand-name{font-size:17px;letter-spacing:.15em;font-weight:900;color:var(--muted)}
+.eyebrow{color:var(--blue);font-size:clamp(12px,1vw,18px);font-weight:900;letter-spacing:.16em;text-transform:uppercase}
+h1,h2,h3,p{margin-top:0}
+.cover h1{font-size:clamp(38px,4.4vw,74px);line-height:1.03;max-width:100%;margin:16px 0;color:var(--navy);letter-spacing:-.045em}
+.cover .lead{font-size:clamp(17px,1.45vw,25px);line-height:1.45;color:var(--muted);max-width:92%;margin-bottom:22px}
+.cover-pills{display:flex;gap:9px;flex-wrap:wrap}
+.pill{padding:9px 13px;border-radius:999px;background:white;border:1px solid var(--line);font-size:13px;font-weight:800;color:var(--ink)}
+.flow-art{position:absolute;right:7%;top:19%;width:34%;display:grid;gap:14px}
+.flow-item{display:flex;align-items:center;gap:15px;padding:18px;border-radius:20px;background:white;border:1px solid var(--line);box-shadow:0 10px 30px #15274412}
+.flow-num{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;background:var(--blue-pale);color:var(--blue);font-weight:900;font-size:20px}
+.flow-item strong{display:block;font-size:19px;color:var(--navy)}
+.flow-item small{display:block;margin-top:4px;font-size:13px;color:var(--muted)}
+.copy{position:relative;z-index:2;max-width:710px}
+.copy h2{font-size:clamp(31px,3vw,54px);line-height:1.08;letter-spacing:-.035em;margin:12px 0 15px;color:var(--navy)}
+.copy .lead{font-size:clamp(16px,1.25vw,23px);line-height:1.45;color:var(--muted);max-width:680px;margin-bottom:15px}
+.feature-list{display:grid;gap:12px;margin-top:20px}
+.feature{display:flex;gap:12px;align-items:flex-start;font-size:clamp(15px,1.08vw,21px);line-height:1.35;color:var(--ink)}
+.check{flex:0 0 23px;width:23px;height:23px;border-radius:50%;display:grid;place-items:center;background:var(--green-pale);color:var(--green);font-size:14px;font-weight:900;margin-top:1px}
+.note-line{margin-top:17px;font-size:12px;color:#7d899b;line-height:1.4}
+.media{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;min-width:0}
+.phone{position:relative;width:min(29vw,335px);height:min(82vh,730px);padding:10px;border:1px solid #bfcada;border-radius:38px;background:#111827;box-shadow:0 28px 60px #0d1d3634;overflow:hidden}
+.phone:before{content:"";position:absolute;z-index:4;top:8px;left:50%;width:25%;height:12px;transform:translateX(-50%);border-radius:999px;background:#111827}
+.phone-screen{position:relative;width:100%;height:100%;overflow:hidden;border-radius:29px;background:#fff}
+.phone-screen>img{width:100%;height:100%;display:block;object-fit:cover;object-position:center top}
+.phone-screen.contain>img{object-fit:contain;background:#f8fafc}
+.screen-tag{position:absolute;z-index:5;left:13px;top:15px;padding:7px 9px;border-radius:999px;background:#111b31e8;color:white;font-size:9px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+.redact{position:absolute;z-index:6;background:#edf2f8;border:1px solid #edf2f8;border-radius:5px;box-shadow:none}
+.mock{width:min(36vw,470px);max-height:80vh;padding:14px;border-radius:26px;background:#101827;box-shadow:0 25px 55px #0d1d3625}
+.mock-screen{border-radius:18px;background:#f7f9fc;padding:20px;min-height:500px;max-height:70vh;overflow:hidden}
+.mock-header{display:flex;align-items:center;justify-content:space-between;padding:2px 0 16px;border-bottom:1px solid var(--line);color:var(--navy);font-weight:900;font-size:17px}
+.mock-sub{display:block;color:var(--muted);font-size:11px;font-weight:600;margin-top:4px}
+.mock-card{margin-top:13px;padding:14px;border:1px solid var(--line);border-radius:15px;background:white;box-shadow:0 4px 12px #162b4608}
+.mock-card strong{display:block;font-size:14px;color:var(--navy)}
+.mock-card small{display:block;margin-top:5px;color:var(--muted);font-size:11px}
+.mock-row{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:9px;color:var(--muted);font-size:11px}
+.tag{display:inline-block;padding:5px 8px;border-radius:999px;background:var(--blue-pale);color:var(--blue);font-size:10px;font-weight:900}
+.tag.green{background:var(--green-pale);color:var(--green)}
+.mini-button{display:block;margin-top:13px;padding:11px 13px;text-align:center;border-radius:12px;background:var(--blue);color:white;font-weight:900;font-size:12px}
+.mini-button.outline{background:white;border:1px solid var(--line);color:var(--blue)}
+.form-line{padding:9px 10px;margin-top:9px;border:1px solid var(--line);background:white;border-radius:10px;color:#7b8799;font-size:10px}
+.form-line b{display:block;color:var(--navy);font-size:11px;margin-bottom:4px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bar{height:7px;border-radius:999px;background:#e8edf5;margin-top:7px}.bar.blue{background:#dbe7ff}.bar.green{background:#ccefe4}
+.bubble{max-width:84%;padding:11px 12px;border-radius:15px;font-size:11px;line-height:1.4;margin-top:10px;box-shadow:0 3px 8px #14223c0b}
+.bubble.admin{background:white;border:1px solid var(--line)}
+.bubble.tech{margin-left:auto;background:var(--blue);color:white}
+.bubble small{display:block;margin-top:5px;font-size:9px;opacity:.7}
+.phone-note{padding:18px 15px;background:#f7f9fc;height:100%}
+.note-top{display:flex;justify-content:space-between;padding:8px 1px 13px;border-bottom:1px solid var(--line);font-size:12px;font-weight:900}
+.note-top span{color:var(--blue)}
+.note-site{margin:13px 0;padding:12px;border:1px solid var(--line);border-radius:13px;background:white}
+.note-site strong{font-size:12px}.note-site small{display:block;color:var(--muted);font-size:9px;margin-top:5px}
+.note-author{display:flex;align-items:center;gap:8px;margin:14px 0}
+.avatar{width:31px;height:31px;border-radius:50%;background:#eaf1ff;color:var(--blue);display:grid;place-items:center;font-size:10px;font-weight:900}
+.note-author strong{font-size:11px}.note-author small{display:block;color:var(--muted);font-size:9px;margin-top:3px}
+.note-label{margin:13px 0 6px;color:var(--muted);font-size:9px;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+.note-text{padding:12px;border:1px solid var(--line);border-radius:12px;background:white;color:#34445d;font-size:10px;line-height:1.5;min-height:78px}
+.media-strip{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.media-tile{height:70px;border-radius:12px;background:linear-gradient(145deg,#dbeafe,#f1f6ff);border:1px solid #d5e3fb;color:var(--blue);display:grid;place-items:center;text-align:center;font-size:10px;font-weight:900}
+.media-tile.video{background:linear-gradient(145deg,#e2f6ef,#f3fbf7);color:var(--green)}
+.callout{padding:15px 16px;margin-top:18px;border-left:4px solid var(--blue);background:#edf3ff;border-radius:0 13px 13px 0;color:#3c4f69;font-size:13px;line-height:1.45}
+.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.stat{padding:11px;border-radius:12px;background:white;border:1px solid var(--line)}
+.stat b{display:block;color:var(--navy);font-size:17px}.stat small{color:var(--muted);font-size:9px}
+.step-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.step-card{padding:14px;background:#fff;border:1px solid var(--line);border-radius:16px}
+.step-card b{display:block;color:var(--navy);font-size:12px;margin-bottom:5px}.step-card small{color:var(--muted);font-size:10px;line-height:1.4}
+.document-link{display:inline-flex;margin-top:18px;padding:11px 15px;border-radius:12px;background:#edf3ff;border:1px solid #cbd9ff;color:#174ac4;text-decoration:none;font-size:14px;font-weight:900}
+.footer-label{position:absolute;z-index:5;right:5.8vw;top:3.7vh;color:#8290a5;font-size:10px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}
+@media(max-width:650px){.slide{grid-template-columns:1fr;gap:14px;padding:24px}.media{display:none}.cover-copy{width:78%}.flow-art{right:4%;width:40%;opacity:.75}.cover h1{font-size:36px}.copy h2{font-size:30px}.copy .lead{font-size:16px}.feature{font-size:14px}.footer-label{display:none}}
+@media print{
+ @page{size:13.333in 7.5in;margin:0}
+ html,body{width:13.333in;height:auto;overflow:visible;background:white}
+ .stage{width:13.333in;height:auto;overflow:visible}
+ .slide,.slide.active{position:relative;inset:auto;display:grid!important;width:13.333in;height:7.5in;padding:.46in .60in;break-after:page;page-break-after:always;overflow:hidden}
+ .slide:last-of-type{break-after:auto;page-break-after:auto}
+ .cover{display:flex!important}
+ .phone{width:2.55in;height:5.72in}
+ .mock{width:3.75in;max-height:6.1in}
+ .mock-screen{min-height:4.7in;max-height:5.6in;padding:15px}
+ .copy h2{font-size:32px}.copy .lead{font-size:15px}.feature{font-size:14px}.feature-list{gap:9px;margin-top:14px}.note-line{font-size:9px}
+ .footer-label{top:.28in;right:.58in}
+}
+</style>
+</head>
+<body>
+<main class="stage">
+  <section class="slide cover active">
+    <div class="cover-copy">
+      <div class="brand"><img src="file:///C:/Users/yoga/Desktop/New/FireAndSafty/androidApp/src/main/res/drawable/app_logo.png" alt=""><span class="brand-name">TORBRAM FIRE PROTECTION</span></div>
+      <div class="eyebrow">Admin and technician guide</div>
+      <h1>From dispatch<br>to field report.</h1>
+      <p class="lead">A practical guide to the fire safety service app: plan visits, keep teams connected, document inspections and close the loop.</p>
+      <div class="cover-pills"><span class="pill">Admin &amp; dispatch</span><span class="pill">Field technician</span><span class="pill">Shared work orders</span></div>
+    </div>
+    <div class="flow-art" aria-hidden="true">
+      <div class="flow-item"><span class="flow-num">01</span><div><strong>Plan and assign</strong><small>Work order, site and schedule</small></div></div>
+      <div class="flow-item"><span class="flow-num">02</span><div><strong>Visit and inspect</strong><small>Directions, checklists and status</small></div></div>
+      <div class="flow-item"><span class="flow-num">03</span><div><strong>Document and share</strong><small>Notes, media and time logs</small></div></div>
+    </div>
+  </section>
+
+  <section class="slide">
+    <div class="copy"><div class="eyebrow">01 / One system, two roles</div><h2>Give each role a clear path.</h2><p class="lead">Role-based access sends each person to the tools they need for the same service record.</p>
+      <div class="step-grid">
+        <div class="step-card"><b>Admin and dispatch</b><small>Create and assign work, manage the team, coordinate messages and review service records.</small></div>
+        <div class="step-card"><b>Field technician</b><small>View assigned visits, complete inspections, add field notes and media, and track work time.</small></div>
+        <div class="step-card"><b>Super admin</b><small>Manage account roles and technician settings, including availability and certifications.</small></div>
+        <div class="step-card"><b>Shared record</b><small>Schedule, visit status, inspection results, notes and attachments stay connected to the work order.</small></div>
+      </div>
+      <p class="note-line">The app uses a shared interface across Android, iOS and web. Camera, map and notification controls depend on the device or browser.</p>
+    </div>
+    <div class="media"><div class="mock"><div class="mock-screen"><div class="mock-header">Fire Safety Service <span class="tag">ROLE ACCESS</span></div>
+      <div class="mock-card"><span class="tag">ADMIN / DISPATCH</span><strong style="margin-top:9px">Operations console</strong><div class="mock-row"><span>Work orders</span><b>Unassigned · Assigned · Closed</b></div><div class="mock-row"><span>Team</span><b>Roles · Calls · Availability</b></div></div>
+      <div class="mock-card"><span class="tag green">FIELD TECHNICIAN</span><strong style="margin-top:9px">My workday</strong><div class="mock-row"><span>Schedule</span><b>Visit · Details · Notes</b></div><div class="mock-row"><span>Records</span><b>Inspection · Timesheet</b></div></div>
+      <div class="callout">One job record carries the assignment from planning through field completion.</div>
+    </div></div></div>
+  </section>
+
+  <section class="slide">
+    <div class="copy"><div class="eyebrow">02 / Admin</div><h2>See the work that needs attention.</h2><p class="lead">The admin dashboard groups jobs by status so dispatch can move work forward.</p>
+      <div class="feature-list"><div class="feature"><span class="check">✓</span><span>Open Unassigned, Assigned and Closed work order lists.</span></div><div class="feature"><span class="check">✓</span><span>Review the schedule timeline and today's work.</span></div><div class="feature"><span class="check">✓</span><span>Create a new work order and open assignment details.</span></div><div class="feature"><span class="check">✓</span><span>Navigate to team management, dispatch messages and work records.</span></div></div>
+      <p class="note-line">Illustrative screen built from the current dashboard workflow; sample counts are not live account data.</p>
+    </div>
+    <div class="media"><div class="mock"><div class="mock-screen"><div class="mock-header">Admin Portal <span class="tag">TODAY</span></div>
+      <div class="stat-grid"><div class="stat"><b>04</b><small>Unassigned</small></div><div class="stat"><b>12</b><small>Assigned</small></div><div class="stat"><b>08</b><small>Closed</small></div></div>
+      <div class="mini-button">＋ NEW WORK ORDER</div>
+      <div class="mock-card"><strong>Schedule Timeline</strong><div class="mock-row"><span>09:00</span><b>Monthly inspection</b></div><div class="bar blue"></div><div class="mock-row"><span>13:30</span><b>System service visit</b></div><div class="bar green"></div></div>
+      <div class="mock-card"><strong>Work order queues</strong><div class="mock-row"><span class="tag">UNASSIGNED</span><span class="tag">ASSIGNED</span><span class="tag">CLOSED</span></div></div>
+    </div></div></div>
+  </section>
+
+  <section class="slide">
+    <div class="copy"><div class="eyebrow">03 / Admin</div><h2>Create one complete work order.</h2><p class="lead">Capture the information a technician needs before they arrive.</p>
+      <div class="feature-list"><div class="feature"><span class="check">✓</span><span>Enter property name, street address, city, province and postal code.</span></div><div class="feature"><span class="check">✓</span><span>Address lookup fills the map location automatically; no manual latitude or longitude is needed.</span></div><div class="feature"><span class="check">✓</span><span>Add access instructions, keybox code, dispatcher notes, service type, priority and certifications.</span></div><div class="feature"><span class="check">✓</span><span>Assign now or save the work order unassigned for later.</span></div></div>
+      <p class="note-line">Map lookup requires a complete address and an internet connection. If lookup cannot find the site, the order can still be saved.</p>
+    </div>
+    <div class="media"><div class="mock"><div class="mock-screen"><div class="mock-header">New Work Order <span class="tag">ADMIN</span></div>
+      <div class="form-line"><b>Building / Property Name</b>Torbram Plaza Block A</div><div class="form-line"><b>Street Address</b>1250 Torbram Road, Brampton</div><div class="two-col"><div class="form-line"><b>City</b>Brampton</div><div class="form-line"><b>Postal code</b>L6T 3T2</div></div>
+      <div class="form-line"><b>Site instructions</b>Access steps and inspection context</div><div class="form-line"><b>Service type</b>Monthly inspection</div>
+      <div class="two-col"><div class="form-line"><b>Priority</b>Medium</div><div class="form-line"><b>Certifications</b>CFAA, NFPA 72</div></div>
+      <div class="mock-row"><span class="tag">SAVE UNASSIGNED</span><span class="tag green">ASSIGN NOW</span></div>
+      <div class="mini-button">CREATE WORK ORDER</div>
+    </div></div></div>
+  </section>
+
+  <section class="slide">
+    <div class="copy"><div class="eyebrow">04 / Admin</div><h2>Manage the team and who can take the job.</h2><p class="lead">The user list keeps roles, contact options and technician settings together.</p>
+      <div class="feature-list"><div class="feature"><span class="check">✓</span><span>Promote a technician to Sub-admin / Dispatcher when appropriate.</span></div><div class="feature"><span class="check">✓</span><span>Call technicians from their user card.</span></div><div class="feature"><span class="check">✓</span><span>Set working days, shift hours, time zone, unavailable dates and travel buffer.</span></div><div class="feature"><span class="check">✓</span><span>Record certifications so assignment can match service requirements.</span></div></div>
+      <p class="note-line">User screen supplied from the app. User names, email addresses, and the outdated Field profile label are covered in this client copy.</p>
+    </div>
+    <div class="media"><div class="phone"><div class="phone-screen contain"><img src="file:///C:/Users/yoga/AppData/Local/Temp/codex-clipboard-affaa97f-cb73-4328-a293-c4d2ff7101f8.png" alt="User and role management screen"><span class="screen-tag">Team management</span>
+      <i class="redact" style="left:20%;top:14.5%;width:65%;height:5.5%"></i><i class="redact" style="left:20%;top:20%;width:60%;height:3.5%"></i>
+      <i class="redact" style="left:20%;top:30.5%;width:65%;height:6%"></i><i class="redact" style="left:20%;top:52.5%;width:65%;height:6%"></i><i class="redact" style="left:20%;top:75%;width:65%;height:6%"></i>
+      <i class="redact" style="left:72%;top:28%;width:24%;height:3%"></i><i class="redact" style="left:72%;top:50%;width:24%;height:3%"></i><i class="redact" style="left:72%;top:72%;width:24%;height:3%"></i>
+    </div></div></div>
+  </section>
+
+  <section class="slide">
+    <div class="copy"><div class="eyebrow">05 / Admin</div><h2>Schedule with availability in view.</h2><p class="lead">Set the visit window, choose an eligible technician and keep overlapping assignments from slipping through.</p>
+      <div class="feature-list"><div class="feature"><span class="check">✓</span><span>Review calendar, list and map views of the schedule.</span></div><div class="feature"><span class="check">✓</span><span>Check working hours, unavailable dates and required certifications.</span></div><div class="feature"><span class="check">✓</span><span>Account for existing visits and travel buffers when assigning work.</span></div><div class="feature"><span class="check">✓</span><span>Keep one active visit per technician at a time.</span></div></div>
+      <p class="note-line">Assignment conflict checks are enforced by the server assignment workflow; the Cloud Function must be deployed in the Firebase project.</p>
+    </div>
+    <div class="media"><div class="mock"><div class="mock-screen"><div class="mock-header">Schedule work order <span class="tag">ADMIN</span></div>
+      <div class="mock-card"><span class="tag">MONTHLY INSPECTION</span><strong style="margin-top:8px">Tue, Dec 8, 2026</strong><div class="mock-row"><span>Visit window</span><b>4:05–6:10 PM</b></div></div>
+      <div class="mock-card"><strong>Eligible technicians</strong><div class="mock-row"><span>Technician A</span><span class="tag green">AVAILABLE</span></div><div class="mock-row"><span>Certification</span><b>Matched</b></div><div class="mock-row"><span>Schedule overlap</span><b>None</b></div></div>
+      <div class="mock-card"><strong>Travel buffer</strong><div class="mock-row"><span>Before next visit</span><b>45 min</b></div><div class="bar green"></div></div><div class="mini-button">ASSIGN TECHNICIAN</div>
+    </div></div></div>
+  </section>
+
+  <section class="slide">
+    <div class="copy"><div class="eyebrow">06 / Admin and technician</div><h2>Keep dispatch conversations connected to the work.</h2><p class="lead">Use the dispatch channel to coordinate assignments, status updates and follow-up.</p>
+      <div class="feature-list"><div class="feature"><span class="check">✓</span><span>Admins can send a broadcast or choose a technician or sub-admin.</span></div><div class="feature"><span class="check">✓</span><span>Technicians can message dispatch and view delivered/read status.</span></div><div class="feature"><span class="check">✓</span><span>Use quick status messages such as On Site, Job Complete and Need Help.</span></div><div class="feature"><span class="check">✓</span><span>Attach a photo or video from the camera or gallery.</span></div></div>
+      <p class="note-line">Illustrative conversation uses sample content and contains no customer or technician messages.</p>
+    </div>
+    <div class="media"><div class="mock"><div class="mock-screen" style="min-height:480px"><div class="mock-header">Dispatch &amp; Team Messaging <span class="tag green">LIVE</span></div>
+      <div class="bubble admin">Monthly inspection assigned for 9:00 AM.<small>Admin · 8:42 AM</small></div><div class="bubble tech">Received. I am heading to the site.<small>Technician · 8:45 AM</small></div><div class="bubble admin">Site details and access notes are in the work order.<small>Admin · 8:46 AM</small></div><div class="bubble tech">On site. I’ll add the inspection notes here.<small>Technician · 9:03 AM</small></div>
+      <div class="mock-card"><div class="mock-row"><span class="tag">📍 On Site</span><span class="tag">✅ Job Complete</span></div><div class="mock-row"><span class="tag">⚠️ Need Help</span><span class="tag green">＋ Photo / Video</span></div></div><div class="form-line">Type a message…</div>
+    </div></div></div>
+  </section>
+
+  <section class="slide">
+    <div class="copy"><div class="eyebrow">07 / Admin</div><h2>Review the visit and finish the billing workflow.</h2><p class="lead">The admin work order record brings inspection results and billing actions into the same place.</p>
+      <div class="feature-list"><div class="feature"><span class="check">✓</span><span>Review assignment, status, schedule, checklist responses and technician notes.</span></div><div class="feature"><span class="check">✓</span><span>Open monthly, annual and deficiency inspection forms.</span></div><div class="feature"><span class="check">✓</span><span>Create an invoice with customer billing details, dates, editable line items, rates and tax.</span></div><div class="feature"><span class="check">✓</span><span>Save a draft, export a PDF, prepare email, then mark sent or paid.</span></div></div>
+      <p class="note-line">Sending prepares an email in the device's email app. The invoice record and its status remain available in the work order.</p>
+    </div>
+    <div class="media"><div class="mock"><div class="mock-screen"><div class="mock-header">Work Order Details <span class="tag">ADMIN</span></div>
+      <div class="mock-card"><span class="tag green">COMPLETED</span><strong style="margin-top:8px">Monthly inspection</strong><div class="mock-row"><span>Checklist</span><b>Submitted</b></div><div class="mock-row"><span>Field notes</span><b>2 updates · media</b></div></div>
+      <div class="mock-card"><div class="mock-header" style="padding:0 0 9px;border:0;font-size:14px">Invoice <span class="tag">INV-2026-000124</span></div><div class="mock-row"><span>Inspection labor</span><b>$240.00</b></div><div class="mock-row"><span>Parts / materials</span><b>$45.00</b></div><div class="mock-row"><span>Tax</span><b>Configured rate</b></div><div class="mock-row"><span>Total</span><b>$285.00</b></div></div>
+      <div class="mock-row"><span class="tag">DRAFT</span><span class="tag">SENT</span><span class="tag green">PAID</span></div><div class="mini-button outline">PDF · EMAIL · UPDATE STATUS</div>
+    </div></div></div>
+  </section>
+
+  <section class="slide">
+    <div class="copy"><div class="eyebrow">08 / Technician</div><h2>Start the day from the schedule.</h2><p class="lead">Assigned work is organized by date and status, with day, list and map views for different ways of planning.</p>
+      <div class="feature-list"><div class="feature"><span class="check">✓</span><span>Review all tasks, live visits, upcoming work and completed jobs.</span></div><div class="feature"><span class="check">✓</span><span>Open the visit for the address, service window and site instructions.</span></div><div class="feature"><span class="check">✓</span><span>Open directions and call the site contact from the visit.</span></div></div>
+      <p class="note-line">Technician schedule screenshot supplied by the user. Personal names and address details are covered in this copy.</p>
+    </div>
+    <div class="media"><div class="phone"><div class="phone-screen contain"><img src="file:///C:/Users/yoga/AppData/Local/Temp/codex-clipboard-55f93974-41e2-43ec-a25a-89b411c0a0a7.png" alt="Technician day schedule"><span class="screen-tag">Technician schedule</span><i class="redact" style="left:16%;top:25%;width:73%;height:7%"></i><i class="redact" style="left:20%;top:45%;width:76%;height:11%"></i></div></div></div>
+  </section>
+
+  <section class="slide">
+    <div class="copy"><div class="eyebrow">09 / Technician</div><h2>Run the visit from one detail screen.</h2><p class="lead">The work order keeps the property and the next action close at hand.</p>
+      <div class="feature-list"><div class="feature"><span class="check">✓</span><span>Review status, service type, building, address, scheduled time and assignment.</span></div><div class="feature"><span class="check">✓</span><span>Use Directions and Call to reach the site or its contact.</span></div><div class="feature"><span class="check">✓</span><span>Start Visit, review Details and open Notes without losing the work order context.</span></div><div class="feature"><span class="check">✓</span><span>Open the correct monthly, annual or deficiency form for the service.</span></div></div>
+      <p class="note-line">Screen design example supplied by the user. Site and technician details are masked.</p>
+    </div>
+    <div class="media"><div class="phone"><div class="phone-screen contain"><img src="file:///C:/Users/yoga/AppData/Local/Temp/codex-clipboard-7ca8316e-60af-4ef8-a188-1817e2f785c8.png" alt="Technician visit details"><span class="screen-tag">Visit details</span><i class="redact" style="left:8%;top:19.5%;width:85%;height:10%"></i><i class="redact" style="left:20%;top:63%;width:74%;height:5%"></i></div></div></div>
+  </section>
+
+  <section class="slide">
+    <div class="copy"><div class="eyebrow">10 / Technician</div><h2>Complete the right inspection form.</h2><p class="lead">Structured forms help technicians record consistent results during a visit.</p>
+      <div class="feature-list"><div class="feature"><span class="check">✓</span><span>Monthly fire alarm test and inspection.</span></div><div class="feature"><span class="check">✓</span><span>Annual fire protection system inspection and testing.</span></div><div class="feature"><span class="check">✓</span><span>Fire alarm deficiency report.</span></div><div class="feature"><span class="check">✓</span><span>Record yes/no or status answers, inspector details and save the form to the work order.</span></div></div>
+      <p class="note-line">Illustrative checklist uses sample answers. The form varies by inspection type.</p>
+    </div>
+    <div class="media"><div class="mock"><div class="mock-screen"><div class="mock-header">Monthly Inspection <span class="tag">FORM</span></div>
+      <div class="mock-card"><strong>Monthly fire alarm test</strong><small>Torbram Plaza Block A · Sample work order</small></div>
+      <div class="mock-row"><span>AC power light on upon arrival?</span><span class="tag green">YES</span></div><div class="bar green"></div>
+      <div class="mock-row"><span>System normal upon arrival?</span><span class="tag green">YES</span></div><div class="bar green"></div>
+      <div class="mock-row"><span>Sprinkler alarm tested?</span><span class="tag">NO</span></div><div class="bar"></div>
+      <div class="mock-row"><span>Control valves inspected?</span><span class="tag green">YES</span></div><div class="bar green"></div>
+      <div class="form-line"><b>Inspector</b>Field technician · certification on file</div><div class="mini-button">SAVE INSPECTION</div>
+    </div></div></div>
+  </section>
+
+  <section class="slide">
+    <div class="copy"><div class="eyebrow">11 / Technician</div><h2>Leave a clear note with photo or video evidence.</h2><p class="lead">Notes are attached to the work order so the office can review the field update later.</p>
+      <div class="feature-list"><div class="feature"><span class="check">✓</span><span>Add a new note or edit a note you authored.</span></div><div class="feature"><span class="check">✓</span><span>Attach photos or video from the camera or device library.</span></div><div class="feature"><span class="check">✓</span><span>See who wrote the note and when it was last updated.</span></div><div class="feature"><span class="check">✓</span><span>Preview attachments from the note list.</span></div></div>
+      <p class="note-line">User supplied note screen example. Names, site details, and author details are covered in this client copy.</p>
+    </div>
+    <div class="media"><div class="phone"><div class="phone-screen contain"><img src="file:///C:/Users/yoga/AppData/Local/Temp/codex-clipboard-b9535d1f-fe23-444b-b517-f584b06db3d4.png" alt="Visit notes with photo attachment"><span class="screen-tag">Visit notes</span><i class="redact" style="left:22%;top:10%;width:56%;height:5%"></i><i class="redact" style="left:22%;top:53%;width:56%;height:7%"></i><i class="redact" style="left:22%;top:85%;width:56%;height:7%"></i></div></div></div>
+  </section>
+
+  <section class="slide">
+    <div class="copy"><div class="eyebrow">12 / Technician</div><h2>Finish the visit with a complete handoff.</h2><p class="lead">Before closing the work, record the outcome and attach anything the admin team needs to follow up.</p>
+      <div class="feature-list"><div class="feature"><span class="check">✓</span><span>Answer the visit checklist questions.</span></div><div class="feature"><span class="check">✓</span><span>Add final technician notes.</span></div><div class="feature"><span class="check">✓</span><span>Add or remove photo and video attachments before submitting.</span></div><div class="feature"><span class="check">✓</span><span>Finish and submit the completion record back to dispatch.</span></div></div>
+      <p class="note-line">Illustrative completion screen; sample status and text are not a live job record.</p>
+    </div>
+    <div class="media"><div class="mock"><div class="mock-screen"><div class="mock-header">Complete Visit <span class="tag green">CHECKLIST</span></div>
+      <div class="mock-card"><strong>Before you submit</strong><div class="mock-row"><span>Inspection completed?</span><span class="tag green">YES</span></div><div class="mock-row"><span>Deficiency found?</span><span class="tag">NO</span></div><div class="mock-row"><span>Customer updated?</span><span class="tag green">YES</span></div></div>
+      <div class="form-line"><b>Final technician notes</b>System tested. Site left in normal operating condition.</div>
+      <div class="mock-row"><span class="tag green">＋ ADD PHOTO</span><span class="tag">＋ ADD VIDEO</span></div><div class="mock-card"><div class="mock-row"><span>Attachments</span><b>1 photo · 1 video</b></div></div>
+      <div class="mini-button">FINISH &amp; SUBMIT</div>
+    </div></div></div>
+  </section>
+
+  <section class="slide">
+    <div class="copy"><div class="eyebrow">13 / Technician</div><h2>Track time against a visit or general duty.</h2><p class="lead">The timesheet records clock-in/out and keeps a daily log of work time.</p>
+      <div class="feature-list"><div class="feature"><span class="check">✓</span><span>Choose an assigned visit or track general duty/admin time.</span></div><div class="feature"><span class="check">✓</span><span>Clock in, see the active session and clock out with optional work notes.</span></div><div class="feature"><span class="check">✓</span><span>Review daily time logs and totals by date.</span></div><div class="feature"><span class="check">✓</span><span>Timesheet entries sync and retry after a temporary network interruption.</span></div></div>
+      <p class="note-line">Illustrative timesheet screen; example time values are for demonstration only.</p>
+    </div>
+    <div class="media"><div class="mock"><div class="mock-screen"><div class="mock-header">Timesheet <span class="tag">TODAY</span></div>
+      <div class="mock-row"><span class="tag">TRACK TIME</span><span class="tag">TIME LOG</span></div>
+      <div class="mock-card"><span class="tag green">ACTIVE SESSION</span><strong style="margin-top:8px">Monthly inspection · Block A</strong><small>Started at 9:03 AM</small><div class="mock-row"><span>Elapsed time</span><b>01:24</b></div></div>
+      <div class="form-line"><b>Track against</b>Assigned visit or General duty</div><div class="mini-button">CLOCK OUT</div>
+      <div class="mock-card"><strong>Today's log</strong><div class="mock-row"><span>Visit time</span><b>01:24</b></div><div class="mock-row"><span>General duty</span><b>00:35</b></div><div class="mock-row"><span>Total</span><b>01:59</b></div></div>
+    </div></div></div>
+  </section>
+
+  <section class="slide">
+    <div class="copy"><div class="eyebrow">14 / Technician</div><h2>Use More for leave, status and support.</h2><p class="lead">The More area provides the everyday account and team tools outside the visit flow.</p>
+      <div class="feature-list"><div class="feature"><span class="check">✓</span><span>Submit leave for a date range or selected days and review requests.</span></div><div class="feature"><span class="check">✓</span><span>Open Support &amp; Dispatch Chat to contact the team.</span></div><div class="feature"><span class="check">✓</span><span>Review profile and connection/status information.</span></div><div class="feature"><span class="check">✓</span><span>View app information or sign out.</span></div></div>
+      <p class="note-line">Leave submission and status screens are available in the technician app menu.</p>
+    </div>
+    <div class="media"><div class="mock"><div class="mock-screen"><div class="mock-header">More <span class="tag green">ONLINE</span></div>
+      <div class="mock-card"><strong>Account status</strong><div class="mock-row"><span>Sync</span><b>Up to date</b></div><div class="mock-row"><span>Connection</span><b>Online</b></div></div>
+      <div class="mock-card"><strong>My team</strong><div class="mock-row"><span>Upcoming leave</span><b>View requests ›</b></div></div>
+      <div class="mock-card"><div class="mock-row"><span>Request for Leave</span><b>›</b></div><div class="mock-row"><span>My Leave Status</span><b>›</b></div><div class="mock-row"><span>Support &amp; Dispatch Chat</span><b>›</b></div><div class="mock-row"><span>Profile</span><b>›</b></div><div class="mock-row"><span>About</span><b>›</b></div></div>
+    </div></div></div>
+  </section>
+
+  <section class="slide">
+    <div class="copy"><div class="eyebrow">15 / Shared workflow</div><h2>One service record from start to close.</h2><p class="lead">Dispatch plans the visit. The technician carries it out and records what happened. The office can review the same job information afterward.</p>
+      <div class="step-grid">
+        <div class="step-card"><b>1 · Create</b><small>Admin enters site, service, priority and instructions.</small></div>
+        <div class="step-card"><b>2 · Assign</b><small>Schedule the eligible technician and share the work order.</small></div>
+        <div class="step-card"><b>3 · Visit</b><small>Technician checks in, completes the inspection and records time.</small></div>
+        <div class="step-card"><b>4 · Handoff</b><small>Notes, media and checklist results return to the admin record.</small></div>
+      </div>
+      <div class="callout">The project uses shared Compose screens for Android, iOS and the web target, with platform-specific camera, map and notification integrations.</div>
+      <a class="document-link" href="https://firesafety-1ab17.web.app">Open the web app: firesafety-1ab17.web.app</a>
+    </div>
+    <div class="media"><div class="mock"><div class="mock-screen"><div class="mock-header">Work order lifecycle <span class="tag">SHARED</span></div>
+      <div class="mock-card"><div class="mock-row"><span class="tag">CREATED</span><span class="tag">ASSIGNED</span></div><div class="bar blue"></div><div class="mock-row"><span class="tag green">IN PROGRESS</span><span class="tag">COMPLETED</span></div></div>
+      <div class="mock-card"><strong>Admin / Dispatch</strong><small>Plan · assign · coordinate · review</small></div>
+      <div class="mock-card"><strong>Field technician</strong><small>Schedule · inspect · document · submit time</small></div>
+      <div class="mock-card"><strong>Shared work order</strong><small>Status · checklist · notes · attachments · invoice</small></div>
+    </div></div></div>
+  </section>
+
+  <div class="footer-label">Fire Safety Service Management · Feature Guide</div>
+</main>
+</body>
+</html>

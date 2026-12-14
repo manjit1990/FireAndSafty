@@ -120,6 +120,12 @@ SELECT * FROM TimeEntryEntity WHERE userId = ? AND clockOutTime IS NULL ORDER BY
 getTimeEntriesForUser:
 SELECT * FROM TimeEntryEntity WHERE userId = ? ORDER BY clockInTime DESC;
 
+getTimeEntryById:
+SELECT * FROM TimeEntryEntity WHERE id = ? LIMIT 1;
+
+getAllTimeEntries:
+SELECT * FROM TimeEntryEntity ORDER BY clockInTime DESC;
+
 getTimeEntriesForUserAndDate:
 SELECT * FROM TimeEntryEntity WHERE userId = ? AND date = ? ORDER BY clockInTime DESC;
 

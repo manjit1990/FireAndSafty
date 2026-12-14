@@ -3,13 +3,15 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Fire Safty</string>
+	<string>Fire Safety</string>
 	<key>CFBundleName</key>
-	<string>Fire Safty</string>
+	<string>Fire Safety</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>We need camera access to take photos of fire safety equipment during inspections.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>We need microphone access to record video during fire safety inspections.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>We need photo library access to upload existing inspection photos and videos.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

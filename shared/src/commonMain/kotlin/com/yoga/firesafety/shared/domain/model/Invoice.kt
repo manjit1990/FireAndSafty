@@ -1,10 +1,13 @@
 package com.yoga.firesafety.shared.domain.model
 
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 import kotlin.time.Instant
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 
 @Serializable
 enum class InvoiceStatus {
@@ -29,113 +32,218 @@ data class Invoice(
     val workOrderId: String,
     val buildingName: String,
     val address: String,
-    val customerName: String = "Building Management / Client",
+    val customerName: String = "",
     val customerEmail: String = "",
+    val customerAddress: String = "",
     val issueDate: String = "",
     val dueDate: String = "",
     val items: List<InvoiceItem> = emptyList(),
     val subtotal: Double = 0.0,
-    val taxRate: Double = 0.13,
+    val taxName: String = "Tax",
+    /** Fractional rate: 0.13 means 13 percent. */
+    val taxRate: Double = 0.0,
     val taxAmount: Double = subtotal * taxRate,
     val totalAmount: Double = subtotal + taxAmount,
     val status: InvoiceStatus = InvoiceStatus.DRAFT,
-    val notes: String = "Payment due within 30 days of invoice date. Thank you for choosing Torbram Safety Platform."
+    val notes: String = "",
+    val createdAt: Long? = null,
+    val updatedAt: Long? = null,
+    val sentAt: Long? = null,
+    val paidAt: Long? = null
 )
 
-fun WorkOrder.createDefaultInvoice(): Invoice {
-    val nowMs = Clock.System.now().toEpochMilliseconds()
-    val instant = Instant.fromEpochMilliseconds(nowMs)
-    val today = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
-    
-    val items = mutableListOf<InvoiceItem>()
-    
-    when {
-        type.contains("Inspection", ignoreCase = true) -> {
-            items.add(InvoiceItem("ITEM-1", "Fire Safety & Extinguisher Annual Inspection Service", 1, 185.0, 185.0))
-            items.add(InvoiceItem("ITEM-2", "On-Site Technician Compliance Certification & Tagging", 1, 65.0, 65.0))
-        }
-        type.contains("Maintenance", ignoreCase = true) || type.contains("Repair", ignoreCase = true) -> {
-            items.add(InvoiceItem("ITEM-1", "Standard Alarm / Suppression System Maintenance Labor", 2, 95.0, 190.0))
-            items.add(InvoiceItem("ITEM-2", "Replacement Valves, Batteries & Hardware Materials", 1, 85.0, 85.0))
-        }
-        type.contains("Installation", ignoreCase = true) -> {
-            items.add(InvoiceItem("ITEM-1", "Fire Alarm & Control Unit Installation Labor", 3, 110.0, 330.0))
-            items.add(InvoiceItem("ITEM-2", "Commercial Smoke Detector & Horn Strobe Units", 2, 140.0, 280.0))
-        }
-        else -> {
-            items.add(InvoiceItem("ITEM-1", "Fire Safety Service & Maintenance Call-Out", 1, 200.0, 200.0))
-            items.add(InvoiceItem("ITEM-2", "System Diagnostics & Compliance Sign-Off", 1, 75.0, 75.0))
-        }
+fun Invoice.recalculate(): Invoice {
+    val normalizedItems = items.map { item ->
+        item.copy(
+            quantity = item.quantity.coerceAtLeast(0),
+            unitPrice = item.unitPrice.coerceAtLeast(0.0),
+            totalAmount = item.quantity.coerceAtLeast(0) * item.unitPrice.coerceAtLeast(0.0)
+        )
     }
-    
-    val subtotal = items.sumOf { it.totalAmount }
-    val taxRate = 0.13
-    val taxAmount = subtotal * taxRate
-    val total = subtotal + taxAmount
-
-    return Invoice(
-        id = "INV-" + (nowMs.toString().takeLast(6)),
-        workOrderId = id,
-        buildingName = buildingName,
-        address = address,
-        customerName = emergencyContacts.firstOrNull()?.name ?: "Valued Customer",
-        customerEmail = "",
-        issueDate = completedAt?.take(10) ?: today,
-        dueDate = today,
-        items = items,
-        subtotal = subtotal,
-        taxRate = taxRate,
-        taxAmount = taxAmount,
-        totalAmount = total,
-        status = InvoiceStatus.DRAFT,
-        notes = "Thank you for your business. Payment terms: Net 30 days."
+    val safeTaxRate = taxRate.coerceIn(0.0, 1.0)
+    val newSubtotal = normalizedItems.sumOf { it.totalAmount }
+    val newTax = newSubtotal * safeTaxRate
+    return copy(
+        items = normalizedItems,
+        subtotal = newSubtotal,
+        taxRate = safeTaxRate,
+        taxAmount = newTax,
+        totalAmount = newSubtotal + newTax
     )
 }
 
+fun WorkOrder.createDefaultInvoice(
+    taxName: String = "Tax",
+    taxRate: Double = 0.0
+): Invoice {
+    val now = Clock.System.now()
+    val today = now.toLocalDateTime(TimeZone.currentSystemDefault()).date
+    val dueDate = today.plus(DatePeriod(days = 30))
+    val line = InvoiceItem(
+        id = "ITEM-1",
+        description = type.ifBlank { "Fire safety service" },
+        quantity = 1,
+        unitPrice = 0.0,
+        totalAmount = 0.0
+    )
+    return Invoice(
+        id = "",
+        workOrderId = id,
+        buildingName = buildingName,
+        address = address,
+        customerName = buildingName,
+        customerAddress = address,
+        issueDate = completedAt?.take(10)?.takeIf(String::isNotBlank) ?: today.toString(),
+        dueDate = dueDate.toString(),
+        items = listOf(line),
+        taxName = taxName,
+        taxRate = taxRate.coerceIn(0.0, 1.0),
+        status = InvoiceStatus.DRAFT,
+        notes = ""
+    ).recalculate()
+}
+
 fun Invoice.toMailToUri(): String {
-    val subject = encodeUriComponent("Invoice $id - Fire Safety Service (#$workOrderId)")
-    val bodyText = buildString {
-        append("INVOICE STATEMENT\n")
-        append("====================================\n")
-        append("Invoice ID: $id\n")
-        append("Work Order ID: #$workOrderId\n")
-        append("Building: $buildingName\n")
-        append("Address: $address\n")
-        append("Date: $issueDate\n\n")
-        
-        append("ITEMIZED CHARGES:\n")
+    val subject = encodeUriComponent("Invoice " + id + " - Fire Safety Service (#" + workOrderId + ")")
+    val body = buildString {
+        append("INVOICE\n")
+        append("Invoice number: " + id + "\n")
+        append("Work order: #" + workOrderId + "\n")
+        append("Building: " + buildingName + "\n")
+        append("Service address: " + address + "\n")
+        append("Bill to: " + customerName + "\n")
+        append("Billing address: " + customerAddress + "\n")
+        append("Date issued: " + issueDate + "\n")
+        append("Due date: " + dueDate + "\n\n")
+        append("ITEMIZED CHARGES\n")
         items.forEachIndexed { index, item ->
-            append("${index + 1}. ${item.description}\n")
-            append("   Qty: ${item.quantity} x \$${formatCurrency(item.unitPrice)} = \$${formatCurrency(item.totalAmount)}\n")
+            append((index + 1).toString() + ". " + item.description + "\n")
+            append("   " + item.quantity + " x " + formatCurrency(item.unitPrice) + " = " + formatCurrency(item.totalAmount) + "\n")
         }
-        append("------------------------------------\n")
-        append("Subtotal: \$${formatCurrency(subtotal)}\n")
-        append("Tax (13% HST): \$${formatCurrency(taxAmount)}\n")
-        append("TOTAL AMOUNT DUE: \$${formatCurrency(totalAmount)}\n")
-        append("====================================\n\n")
-        append("Notes / Terms:\n$notes\n\n")
-        append("Torbram Fire & Safety Management Services")
+        append("\nSubtotal: " + formatCurrency(subtotal) + "\n")
+        append(taxName + " (" + formatPercent(taxRate) + "): " + formatCurrency(taxAmount) + "\n")
+        append("TOTAL DUE: " + formatCurrency(totalAmount) + "\n")
+        if (notes.isNotBlank()) append("\nNotes / Terms:\n" + notes + "\n")
     }
-    
-    val encodedBody = encodeUriComponent(bodyText)
-    return if (customerEmail.isNotBlank()) {
-        "mailto:$customerEmail?subject=$subject&body=$encodedBody"
+    val encodedBody = encodeUriComponent(body)
+    val email = customerEmail.trim()
+    return if (email.isNotBlank()) {
+        "mailto:" + email + "?subject=" + subject + "&body=" + encodedBody
     } else {
-        "mailto:?subject=$subject&body=$encodedBody"
+        "mailto:?subject=" + subject + "&body=" + encodedBody
     }
+}
+
+fun Invoice.toPdfBytes(): ByteArray {
+    val lines = mutableListOf<String>()
+    lines += "FIRE SAFETY SERVICE"
+    lines += "INVOICE " + id
+    lines += "Status: " + status.name
+    lines += ""
+    lines += "BILL TO"
+    lines += customerName
+    lines += customerAddress
+    if (customerEmail.isNotBlank()) lines += customerEmail
+    lines += ""
+    lines += "WORK ORDER #" + workOrderId + "  |  " + buildingName
+    lines += address
+    lines += "Issued: " + issueDate + "     Due: " + dueDate
+    lines += ""
+    lines += "DESCRIPTION                     QTY       UNIT        AMOUNT"
+    lines += "----------------------------------------------------------------"
+    items.forEach { item ->
+        wrapPdfLine(item.description, 44).forEach { description ->
+            lines += description
+        }
+        lines += "  " + item.quantity + " x " + formatCurrency(item.unitPrice) + "                          " + formatCurrency(item.totalAmount)
+    }
+    lines += "----------------------------------------------------------------"
+    lines += "Subtotal: " + formatCurrency(subtotal)
+    lines += taxName + " (" + formatPercent(taxRate) + "): " + formatCurrency(taxAmount)
+    lines += "TOTAL DUE: " + formatCurrency(totalAmount)
+    if (notes.isNotBlank()) {
+        lines += ""
+        lines += "Notes"
+        wrapPdfLine(notes, 78).forEach { lines += it }
+    }
+
+    val pageLines = lines.chunked(48)
+    val objects = mutableListOf<String>()
+    objects += "<< /Type /Catalog /Pages 2 0 R >>"
+    objects += "<< /Type /Pages /Kids [" + pageLines.indices.joinToString(" ") { (4 + it * 2).toString() + " 0 R" } + "] /Count " + pageLines.size + " >>"
+    objects += "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+    pageLines.forEachIndexed { index, page ->
+        val pageObjectId = 4 + index * 2
+        val contentObjectId = pageObjectId + 1
+        val content = buildString {
+            append("BT /F1 10 Tf 48 760 Td\n")
+            page.forEach { line ->
+                append("(" + escapePdfText(line) + ") Tj\n0 -14 Td\n")
+            }
+            append("ET\n")
+        }
+        objects += "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents " + contentObjectId + " 0 R >>"
+        objects += "<< /Length " + content.encodeToByteArray().size + " >>\nstream\n" + content + "endstream"
+    }
+
+    val output = StringBuilder("%PDF-1.4\n")
+    val offsets = mutableListOf(0)
+    objects.forEachIndexed { index, body ->
+        offsets += output.length
+        output.append(index + 1).append(" 0 obj\n").append(body).append("\nendobj\n")
+    }
+    val xrefOffset = output.length
+    output.append("xref\n0 ").append(objects.size + 1).append("\n")
+    output.append("0000000000 65535 f \n")
+    offsets.drop(1).forEach { offset ->
+        output.append(offset.toString().padStart(10, '0')).append(" 00000 n \n")
+    }
+    output.append("trailer\n<< /Size ").append(objects.size + 1).append(" /Root 1 0 R >>\n")
+    output.append("startxref\n").append(xrefOffset).append("\n%%EOF")
+    return output.toString().encodeToByteArray()
 }
 
 fun formatCurrency(amount: Double): String {
-    val rounded = (amount * 100).toLong() / 100.0
-    val str = rounded.toString()
-    val parts = str.split(".")
-    val whole = parts[0]
-    val dec = (parts.getOrNull(1) ?: "00").padEnd(2, '0').take(2)
-    return "$whole.$dec"
+    val rounded = kotlin.math.round(amount * 100.0) / 100.0
+    val whole = rounded.toLong()
+    val cents = (kotlin.math.abs((rounded - whole) * 100.0).toInt()).toString().padStart(2, '0')
+    return whole.toString() + "." + cents
 }
 
-private fun encodeUriComponent(value: String): String {
-    return value
+fun formatPercent(rate: Double): String {
+    val percent = kotlin.math.round(rate * 10000.0) / 100.0
+    return percent.toString() + "%"
+}
+
+private fun wrapPdfLine(text: String, maxLength: Int): List<String> {
+    val words = text.split(Regex("\\s+"))
+    val result = mutableListOf<String>()
+    var current = ""
+    words.forEach { word ->
+        val candidate = if (current.isEmpty()) word else current + " " + word
+        if (candidate.length > maxLength && current.isNotEmpty()) {
+            result += current
+            current = word
+        } else current = candidate
+    }
+    if (current.isNotEmpty()) result += current
+    return result
+}
+
+private fun escapePdfText(text: String): String = text
+    .map { character ->
+        when {
+            character == '\\' -> "\\\\"
+            character == '(' -> "\\("
+            character == ')' -> "\\)"
+            character.code in 32..126 -> character.toString()
+            else -> "?"
+        }
+    }
+    .joinToString("")
+
+private fun encodeUriComponent(value: String): String =
+    value
         .replace("%", "%25")
         .replace(" ", "%20")
         .replace("\n", "%0D%0A")
@@ -145,4 +253,3 @@ private fun encodeUriComponent(value: String): String {
         .replace("?", "%3F")
         .replace(":", "%3A")
         .replace("/", "%2F")
-}

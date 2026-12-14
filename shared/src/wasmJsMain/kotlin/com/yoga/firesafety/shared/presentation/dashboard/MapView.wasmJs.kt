@@ -13,14 +13,12 @@ import com.yoga.firesafety.shared.domain.model.WorkOrder
 @Composable
 actual fun MapView(
     modifier: Modifier,
-    workOrders: List<WorkOrder>,
-    selectedWorkOrder: WorkOrder?,
-    onWorkOrderClick: (WorkOrder) -> Unit
+    workOrders: List<WorkOrder>
 ) {
     Box(
         modifier = modifier.fillMaxSize().background(Color.LightGray),
         contentAlignment = Alignment.Center
     ) {
-        Text("Map View (Web Target)")
+        Text("Map view is not available on this web build.")
     }
 }

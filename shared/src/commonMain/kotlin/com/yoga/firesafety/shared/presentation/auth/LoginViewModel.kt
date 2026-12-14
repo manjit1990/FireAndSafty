@@ -22,8 +22,7 @@ class LoginViewModel(
             try {
                 val user = userRepository.login(email, password)
                 
-                // For demo: Force ADMIN role if email contains "admin"
-                val effectiveRole = if (email.lowercase().contains("admin")) Role.ADMIN else user.role
+                val effectiveRole = user.role
                 
                 // Save session for auto-login (Token is handled by Firebase Auth, but we cache role/name)
                 sessionRepository.saveSession(user.id, email, user.firstName, user.lastName, effectiveRole, "firebase_token")
@@ -32,10 +31,13 @@ class LoginViewModel(
             } catch (e: Exception) {
                 // Printing the full error to help debugging
                 println("Login Error Details: ${e.message}")
+                val messageLower = e.message?.lowercase() ?: ""
                 val friendlyMessage = when {
-                    e.message?.contains("user-not-found") == true -> "No user found with this email."
-                    e.message?.contains("wrong-password") == true -> "Incorrect password. Please try again."
-                    e.message?.contains("network-request-failed") == true -> "Network error. Check your internet."
+                    messageLower.contains("user-not-found") -> "No user found with this email."
+                    messageLower.contains("wrong-password") -> "Incorrect password. Please try again."
+                    messageLower.contains("invalid-credential") -> "Invalid email or password. Please check your credentials."
+                    messageLower.contains("network") -> "Network error. Please check your internet connection."
+                    messageLower.contains("invalid-email") -> "Invalid email format."
                     else -> e.message ?: "Authentication failed"
                 }
                 _uiState.value = LoginState.Error(friendlyMessage)

@@ -72,31 +72,111 @@ fun WorkOrderScheduleItem(
     var showCallDialog by remember { mutableStateOf(false) }
 
     if (showCallDialog) {
+        val assignedList = if (order.assignedTechnicians.isNotEmpty()) {
+            order.assignedTechnicians
+        } else if (!order.technicianName.isNullOrBlank()) {
+            order.technicianName.split(",").mapIndexed { idx, nameStr ->
+                com.yoga.firesafety.shared.domain.model.AssignedTechnician(
+                    id = "$idx",
+                    name = nameStr.trim(),
+                    phoneNumber = order.technicianPhoneNumber.orEmpty()
+                )
+            }
+        } else {
+            emptyList()
+        }
+
         AlertDialog(
             onDismissRequest = { showCallDialog = false },
-            title = { Text("Emergency Contacts", fontWeight = FontWeight.Bold) },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.Group, contentDescription = null, tint = Color(0xFF3B82F6))
+                    Text("Assigned Team & Contacts", fontWeight = FontWeight.Black, fontSize = 18.sp, color = Color(0xFF131A30))
+                }
+            },
             text = {
-                if (order.emergencyContacts.isEmpty()) {
-                    Text("No emergency contacts available.")
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (assignedList.isEmpty() && order.emergencyContacts.isEmpty()) {
+                        Text("No technician or site contact has been provided for this work order.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (assignedList.isNotEmpty()) {
+                        Text("ASSIGNED TEAM MEMBERS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = Color(0xFF64748B))
+                        
+                        assignedList.forEach { tech ->
+                            val cleanName = tech.name.removePrefix("A - ").removePrefix("A-").trim()
+                            val phone = tech.phoneNumber.ifBlank { order.technicianPhoneNumber.orEmpty() }
+
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFFF8FAFC),
+                                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("A - $cleanName", fontWeight = FontWeight.Black, color = Color(0xFF131A30), fontSize = 15.sp)
+                                        Text(phone.ifBlank { "Phone not provided" }, style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                                    }
+
+                                    if (phone.isNotBlank()) {
+                                        Button(
+                                            onClick = {
+                                                showCallDialog = false
+                                                runCatching { uriHandler.openUri("tel:$phone") }
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Icon(Icons.Default.Phone, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Call", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (order.emergencyContacts.isNotEmpty()) {
+                        Text("EMERGENCY CONTACTS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = Color(0xFF64748B))
+                        
                         order.emergencyContacts.forEach { contact ->
                             Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        showCallDialog = false
-                                        try {
-                                            uriHandler.openUri("tel:${contact.phoneNumber}")
-                                        } catch (e: Exception) {}
-                                    },
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFFF8F9FB),
-                                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFFF8FAFC),
+                                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Text(contact.name.ifEmpty { "Contact" }, fontWeight = FontWeight.Bold, color = Color(0xFF131A30))
-                                    Text(contact.phoneNumber, style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(contact.name.ifEmpty { "Contact" }, fontWeight = FontWeight.Black, color = Color(0xFF131A30), fontSize = 15.sp)
+                                        Text(contact.phoneNumber.ifBlank { "Phone not provided" }, style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                                    }
+
+                                    if (contact.phoneNumber.isNotBlank()) {
+                                        Button(
+                                            onClick = {
+                                                showCallDialog = false
+                                                runCatching { uriHandler.openUri("tel:${contact.phoneNumber}") }
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Icon(Icons.Default.Phone, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Call", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -105,44 +185,45 @@ fun WorkOrderScheduleItem(
             },
             confirmButton = {
                 TextButton(onClick = { showCallDialog = false }) {
-                    Text("Cancel")
+                    Text("Close", fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
                 }
             },
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(20.dp),
             containerColor = Color.White
         )
     }
 
-    // Unified Light Theme Card Design for All States (Live, Completed, Upcoming)
+    // Clean, Crisp, Professional Light Theme Card Design with Horizontal Margins
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 4.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, Color.Black.copy(alpha = 0.06f))
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
         ) {
-            // Left vertical accent bar indicating Completed (Grey), Live (Green), or Upcoming (Priority color)
+            // Left vertical accent bar
             Box(
                 modifier = Modifier
-                    .width(7.dp)
+                    .width(6.dp)
                     .fillMaxHeight()
                     .background(
                         when {
                             isCompleted -> Color(0xFF94A3B8)
-                            isLive -> Color(0xFF10B981) // Green for Live
+                            isLive -> Color(0xFF10B981)
                             else -> priorityColor
                         }
                     )
             )
             
             Column(
-                modifier = Modifier.padding(12.dp).weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                modifier = Modifier.padding(16.dp).weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -151,8 +232,9 @@ fun WorkOrderScheduleItem(
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Surface(
-                            color = Color(0xFF10B981).copy(alpha = 0.08f),
-                            shape = RoundedCornerShape(100.dp)
+                            color = Color(0xFFECFDF5),
+                            shape = RoundedCornerShape(100.dp),
+                            border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.2f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -164,7 +246,7 @@ fun WorkOrderScheduleItem(
                                     text = order.type.lowercase().replaceFirstChar { it.uppercase() },
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF10B981),
+                                    color = Color(0xFF059669),
                                     fontSize = 11.sp
                                 )
                             }
@@ -172,7 +254,7 @@ fun WorkOrderScheduleItem(
 
                         if (isLive) {
                             Surface(
-                                color = Color(0xFF10B981).copy(alpha = 0.15f),
+                                color = Color(0xFFD1FAE5),
                                 shape = RoundedCornerShape(100.dp)
                             ) {
                                 Text(
@@ -180,7 +262,7 @@ fun WorkOrderScheduleItem(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Black,
-                                    color = Color(0xFF10B981),
+                                    color = Color(0xFF065F46),
                                     fontSize = 9.sp
                                 )
                             }
@@ -188,7 +270,7 @@ fun WorkOrderScheduleItem(
                         
                         if (isCompleted) {
                             Surface(
-                                color = Color(0xFF64748B).copy(alpha = 0.1f),
+                                color = Color(0xFFF1F5F9),
                                 shape = RoundedCornerShape(100.dp)
                             ) {
                                 Row(
@@ -211,23 +293,23 @@ fun WorkOrderScheduleItem(
                     
                     if (!isCompleted && !isLive) {
                         Surface(
-                            color = Color(0xFFF59E0B).copy(alpha = 0.05f),
+                            color = priorityColor.copy(alpha = 0.1f),
                             shape = RoundedCornerShape(100.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.3f))
+                            border = BorderStroke(1.dp, priorityColor.copy(alpha = 0.3f))
                         ) {
                             Text(
-                                text = "High Priority",
+                                text = "${order.priority.lowercase().replaceFirstChar { it.uppercase() }} Priority",
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF92400E),
+                                color = priorityColor,
                                 fontSize = 10.sp
                             )
                         }
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     val titleParts = order.address.split(",").take(2)
                     val mainTitle = if (titleParts.size >= 2) "${titleParts[0]} • ${titleParts[1]}" else order.buildingName
                     
@@ -235,16 +317,16 @@ fun WorkOrderScheduleItem(
                         text = mainTitle,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
-                        color = if (isCompleted) Color(0xFF131A30).copy(alpha = 0.6f) else Color(0xFF131A30),
+                        color = Color(0xFF131A30),
                         fontSize = 17.sp,
-                        lineHeight = 20.sp
+                        lineHeight = 22.sp
                     )
                     Text(
                         text = order.buildingName,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF131A30).copy(alpha = 0.4f),
+                        color = Color(0xFF64748B),
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
+                        fontSize = 13.sp
                     )
                 }
 
@@ -254,36 +336,35 @@ fun WorkOrderScheduleItem(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Surface(
-                        color = Color(0xFF3B82F6).copy(alpha = 0.05f),
+                        color = Color(0xFFF8FAFC),
                         shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.border(1.dp, Color.Black.copy(alpha = 0.02f), RoundedCornerShape(10.dp))
+                        modifier = Modifier.border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(10.dp))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(Icons.Default.AccessTime, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(16.dp))
                             val startStr = order.scheduledAt?.substringAfter("T")?.take(5) ?: "00:00"
                             val endStr = order.scheduledEnd?.substringAfter("T")?.take(5) ?: "00:00"
                             Text(
-                                text = "$startStr - $endStr",
+                                text = "$startStr – $endStr",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Black,
                                 color = Color(0xFF131A30),
-                                fontSize = 15.sp
+                                fontSize = 14.sp
                             )
                             Text(
                                 text = "(${calculateDurationString(order.scheduledAt, order.scheduledEnd)})",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF131A30).copy(alpha = 0.3f),
-                                fontSize = 9.sp,
+                                color = Color(0xFF64748B),
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
                     
-                    // "Starts in..." badge logic
                     if (!isCompleted && !isLive) {
                         val timeText = remember<String?>(order.scheduledAt) {
                             calculateStartsIn(order.scheduledAt)
@@ -291,89 +372,105 @@ fun WorkOrderScheduleItem(
                         
                         timeText?.let { text ->
                             Surface(
-                                color = Color(0xFF10B981).copy(alpha = 0.12f),
-                                shape = RoundedCornerShape(8.dp)
+                                color = Color(0xFFECFDF5),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.2f))
                             ) {
                                 Text(
                                     text = text,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Black,
-                                    color = Color(0xFF065F46),
-                                    fontSize = 10.sp
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF059669),
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
                     }
                 }
 
-                HorizontalDivider(color = Color.Black.copy(alpha = 0.04f))
+                HorizontalDivider(color = Color.Black.copy(alpha = 0.05f))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Assigned To dropdown trigger (Prevents squishing button)
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { showCallDialog = true },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Surface(
-                            modifier = Modifier.size(34.dp),
+                            modifier = Modifier.size(36.dp),
                             shape = CircleShape,
-                            color = Color.Black.copy(alpha = 0.05f)
+                            color = Color(0xFFF1F5F9)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Person, contentDescription = null, tint = Color.Black.copy(alpha = 0.2f), modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Person, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(18.dp))
                             }
                         }
+
+                        val compactDisplayName = remember(order) {
+                            if (order.assignedTechnicians.isNotEmpty()) {
+                                val firstName = order.assignedTechnicians[0].name.removePrefix("A - ").removePrefix("A-").trim().substringBefore(" ")
+                                val total = order.assignedTechnicians.size
+                                if (total > 1) "$firstName (+${total - 1})" else firstName
+                            } else if (!order.technicianName.isNullOrBlank()) {
+                                val names = order.technicianName.split(",")
+                                if (names.size > 1) {
+                                    val firstName = names[0].removePrefix("A - ").removePrefix("A-").trim().substringBefore(" ")
+                                    "$firstName (+${names.size - 1})"
+                                } else {
+                                    names[0].removePrefix("A - ").removePrefix("A-").trim()
+                                }
+                            } else {
+                                "Unassigned"
+                            }
+                        }
+
+                        val displayLabel = when {
+                            !order.technicianName.isNullOrBlank() || order.assignedTechnicians.isNotEmpty() -> "Assigned to ▾"
+                            !order.assignedByName.isNullOrBlank() -> "Assigned by"
+                            else -> "Status"
+                        }
+
                         Column {
                             Text(
-                                text = order.assignedByName ?: "Admin",
+                                text = compactDisplayName,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (isCompleted) Color(0xFF131A30).copy(alpha = 0.6f) else Color(0xFF131A30),
-                                fontSize = 14.sp
+                                color = Color(0xFF131A30),
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Assigned by",
+                                text = displayLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF131A30).copy(alpha = 0.3f),
+                                color = Color(0xFF3B82F6),
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp
+                                fontSize = 11.sp
                             )
                         }
                     }
                     
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            onClick = {
-                                if (order.emergencyContacts.isNotEmpty()) {
-                                    showCallDialog = true
-                                } else {
-                                    order.technicianPhoneNumber?.let { phone ->
-                                        try {
-                                            uriHandler.openUri("tel:$phone")
-                                        } catch (e: Exception) {}
-                                    }
-                                }
-                            },
-                            modifier = Modifier.size(40.dp),
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    if (!isCompleted) {
+                        Button(
+                            onClick = onClick,
+                            modifier = Modifier.height(40.dp),
                             shape = RoundedCornerShape(12.dp),
-                            color = Color.Black.copy(alpha = 0.04f),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.06f))
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF131A30).copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
-                            }
-                        }
-                        
-                        if (!isCompleted) {
-                            Button(
-                                onClick = onClick,
-                                modifier = Modifier.height(40.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isLive) Color(0xFF10B981) else Color(0xFF3B82F6)
-                                ),
-                                contentPadding = PaddingValues(horizontal = 16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isLive) Color(0xFF10B981) else Color(0xFF3B82F6)
+                            ),
+                                contentPadding = PaddingValues(horizontal = 14.dp),
                                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
                                 enabled = !hasLiveTask || isLive
                             ) {
@@ -382,13 +479,15 @@ fun WorkOrderScheduleItem(
                                     text = buttonText,
                                     fontWeight = FontWeight.Black,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontSize = 14.sp
+                                    fontSize = 14.sp,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
                             }
                         }
-                    }
                 }
             }
         }

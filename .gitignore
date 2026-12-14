@@ -21,3 +21,4 @@ node_modules/
 *-deps.txt
 *.txt
 kotlin-js-store/
+webApp/firebase-config.json

@@ -4,8 +4,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.yoga.firesafety.shared.presentation.MainApp
 import com.yoga.firesafety.shared.presentation.MainViewModel
@@ -18,14 +16,16 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val splashScreen = installSplashScreen()
-        super.onCreate(savedInstanceState)
-        
-        splashScreen.setKeepOnScreenCondition {
-            viewModel.authState.value is AuthState.Loading
+        runCatching {
+            val splashScreen = installSplashScreen()
+            splashScreen.setKeepOnScreenCondition {
+                viewModel.authState.value is AuthState.Loading
+            }
         }
 
-        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+
+        runCatching { enableEdgeToEdge() }
 
         setContent {
             FireSafetyTheme {

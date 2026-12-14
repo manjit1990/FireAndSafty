@@ -15,19 +15,23 @@ import org.koin.dsl.module
 class FireSafetyApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        initKoin {
-            androidContext(this@FireSafetyApplication)
-            modules(module {
-                single { DriverFactory(get()) }
-                single<DeviceIdProvider> { AndroidDeviceIdProvider(get()) }
-                single<NotificationService> { AndroidNotificationService(get()) }
-            })
+        try {
+            initKoin {
+                androidContext(this@FireSafetyApplication)
+                modules(module {
+                    single { DriverFactory(get()) }
+                    single<DeviceIdProvider> { AndroidDeviceIdProvider(get()) }
+                    single<NotificationService> { AndroidNotificationService(get()) }
+                })
+            }
+
+            val notificationService: NotificationService by inject()
+            runCatching { notificationService.init() }
+
+            // Start checking for overdue tasks safely
+            runCatching { sendBroadcast(Intent(this, OverdueTaskReceiver::class.java)) }
+        } catch (e: Exception) {
+            println("FireSafetyApplication onCreate error: ${e.message}")
         }
-
-        val notificationService: NotificationService by inject()
-        notificationService.init()
-
-        // Start checking for overdue tasks
-        sendBroadcast(Intent(this, OverdueTaskReceiver::class.java))
     }
 }

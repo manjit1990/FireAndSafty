@@ -1,6 +1,9 @@
 package com.yoga.firesafety.shared.presentation.admin
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -9,7 +12,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.yoga.firesafety.shared.domain.model.WorkOrderStatus
 import com.yoga.firesafety.shared.presentation.dashboard.WorkOrderViewModel
 import com.yoga.firesafety.shared.presentation.dashboard.WorkOrderScheduleItem
@@ -34,6 +37,8 @@ import kotlin.time.Instant as KotlinxInstant
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminDashboardScreen(
+    currentUserId: String,
+    currentUserName: String,
     onLogout: () -> Unit,
     onCreateOrderClick: () -> Unit,
     onManageUsersClick: () -> Unit,
@@ -52,7 +57,7 @@ fun AdminDashboardScreen(
     var filterByDate by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        viewModel.setTechnicianFilter("ADMIN")
+        viewModel.setTechnicianFilter(currentUserId, isAdmin = true)
         viewModel.refresh()
     }
 
@@ -113,215 +118,365 @@ fun AdminDashboardScreen(
         else -> emptyList()
     }
 
-    if (showMessageDialog) {
-        DispatchChatScreen(
-            messages = messages,
-            userId = "ADMIN",
-            fullName = "Admin Dispatcher",
-            allUsers = allUsers,
-            isAdmin = true,
-            onDismiss = { showMessageDialog = false },
-            onSendMessage = { text, recipientId ->
-                viewModel.sendMessage(
-                    senderId = "ADMIN",
-                    senderName = "Admin Dispatcher",
-                    recipientId = recipientId,
-                    text = text
-                )
-            }
-        )
-    }
-
-    Scaffold(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = {
-                    Text("Admin Portal", fontWeight = FontWeight.Black)
+                    Text(
+                        text = "Admin Portal",
+                        fontWeight = FontWeight.Black,
+                        fontSize = 22.sp,
+                        color = Color(0xFF0F172A)
+                    )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onManageUsersClick) {
+                    Box(modifier = Modifier.padding(start = 16.dp, end = 12.dp)) {
                         Surface(
+                            onClick = onManageUsersClick,
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                            modifier = Modifier.size(40.dp)
+                            color = Color(0xFFEFF6FF),
+                            border = BorderStroke(2.dp, Color(0xFF0284C7)),
+                            modifier = Modifier.size(44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(imageVector = Icons.Default.Person, contentDescription = "Manage Users", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = "Profile",
+                                    tint = Color(0xFF0284C7),
+                                    modifier = Modifier.size(24.dp)
+                                )
                             }
                         }
+                        // Online indicator dot
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .align(Alignment.TopEnd)
+                                .background(Color(0xFF10B981), CircleShape)
+                                .border(1.5.dp, Color.White, CircleShape)
+                        )
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showMessageDialog = true }) {
-                        Icon(Icons.Default.Email, contentDescription = "Dispatch Console", tint = MaterialTheme.colorScheme.primary)
-                    }
+                    val unreadCount = messages.count { !it.isRead && it.senderId != "ADMIN" }
 
-                    IconButton(onClick = { showLogoutDialog = true }) {
-                        Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Logout", tint = MaterialTheme.colorScheme.error)
+                    Row(
+                        modifier = Modifier.padding(end = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box {
+                            Surface(
+                                onClick = {
+                                    println("AdminDashboard: Message icon tapped!")
+                                    showMessageDialog = true
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                shadowElevation = 1.dp,
+                                modifier = Modifier.size(42.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Email,
+                                        contentDescription = "Dispatch Console",
+                                        tint = Color(0xFF0284C7),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+
+                            if (unreadCount > 0) {
+                                Surface(
+                                    onClick = {
+                                        println("AdminDashboard: Badge tapped!")
+                                        showMessageDialog = true
+                                    },
+                                    color = Color(0xFFEF4444),
+                                    shape = CircleShape,
+                                    border = BorderStroke(1.5.dp, Color.White),
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = 4.dp, y = (-4).dp)
+                                        .sizeIn(minWidth = 18.dp, minHeight = 18.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                        Text(
+                                            text = if (unreadCount > 9) "9+" else unreadCount.toString(),
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 10.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { showLogoutDialog = true },
+                            modifier = Modifier
+                                .size(42.dp)
+                                .background(Color(0xFFFEF2F2), RoundedCornerShape(12.dp))
+                                .border(1.dp, Color(0xFFFCA5A5).copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                contentDescription = "Logout",
+                                tint = Color(0xFFEF4444),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color(0xFFF8FAFC),
+                    titleContentColor = Color(0xFF0F172A)
                 )
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            Button(
                 onClick = onCreateOrderClick,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(16.dp),
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("NEW WORK ORDER", fontWeight = FontWeight.Bold) }
-            )
-        }
+                shape = RoundedCornerShape(100.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth(0.88f)
+                    .height(54.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "NEW WORK ORDER",
+                        color = Color.White,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 15.sp,
+                        letterSpacing = 1.2.sp
+                    )
+                }
+            }
+        },
+        floatingActionButtonPosition = FabPosition.Center,
+        containerColor = Color(0xFFF8FAFC)
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(Color(0xFFF8FAFC))
                 .padding(padding)
         ) {
-            // Metrics Bar
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Metrics Row (Matching reference screenshot)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                MetricCard(
-                    title = "Active Orders",
+                // Left Stat Card: Active Orders
+                ExactMetricCard(
                     value = workOrders.count { it.status != WorkOrderStatus.COMPLETED && it.status != WorkOrderStatus.CANCELLED }.toString(),
-                    icon = Icons.Default.Assignment,
-                    color = MaterialTheme.colorScheme.primary,
+                    line1 = "Active",
+                    line2 = "Orders",
+                    icon = Icons.Default.AssignmentTurnedIn,
+                    iconBgColor = Color(0xFFEFF6FF),
+                    iconTint = Color(0xFF0284C7),
                     modifier = Modifier.weight(1f)
                 )
-                MetricCard(
-                    title = "Techs Online",
+
+                // Right Stat Card: Techs Online
+                ExactMetricCard(
                     value = onlineTechCount.toString(),
-                    icon = Icons.Default.Person,
-                    color = Color(0xFF10B981),
+                    line1 = "Techs",
+                    line2 = "Online",
+                    icon = Icons.Default.Group,
+                    iconBgColor = Color(0xFFF1F5F9),
+                    iconTint = Color(0xFF475569),
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            // Calendar Strip Header
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Schedule Timeline",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        FilterChip(
-                            selected = !filterByDate,
-                            onClick = { filterByDate = !filterByDate },
-                            label = { 
-                                Text(
-                                    text = if (!filterByDate) "ALL DATES" else "FILTER DATE", 
-                                    style = MaterialTheme.typography.labelSmall, 
-                                    fontWeight = FontWeight.ExtraBold
-                                ) 
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    if (!filterByDate) Icons.AutoMirrored.Filled.FormatListBulleted else Icons.Default.FilterList,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        )
-                        TextButton(
-                            onClick = { 
-                                viewModel.updateSelectedDate(today)
-                                filterByDate = true 
-                            }
-                        ) {
-                            Text("Today", fontWeight = FontWeight.Bold)
-                        }
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Schedule Timeline Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Schedule Timeline",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Black,
+                    color = Color(0xFF0F172A),
+                    fontSize = 20.sp
+                )
+                Text(
+                    text = "Today",
+                    color = Color(0xFF0284C7),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    modifier = Modifier.clickable {
+                        viewModel.updateSelectedDate(today)
+                        filterByDate = true
                     }
-                }
+                )
             }
 
-            // Calendar Strip
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Calendar Strip (Light Mode)
             CalendarRibbon(
                 selectedDate = selectedDate,
                 dateRange = dateRange,
                 scrollState = calendarScrollState,
                 workOrders = workOrders,
+                isLightTheme = true,
                 onDateSelected = { 
                     viewModel.updateSelectedDate(it)
                     filterByDate = true
                 }
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            // Tab Filters
-            TabRow(
-                selectedTabIndex = selectedTabIndex,
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.primary,
-                divider = {}
+            // Custom Tab Filters Row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Tab(
-                    selected = selectedTabIndex == 0,
+                ExactTabPill(
+                    title = "UNASSIGNED",
+                    count = unassignedOrders.size,
+                    isSelected = selectedTabIndex == 0,
                     onClick = { selectedTabIndex = 0 },
-                    text = { Text("UNASSIGNED (${unassignedOrders.size})", fontWeight = FontWeight.Bold) }
+                    modifier = Modifier.weight(1f)
                 )
-                Tab(
-                    selected = selectedTabIndex == 1,
+                ExactTabPill(
+                    title = "ASSIGNED",
+                    count = assignedOrders.size,
+                    isSelected = selectedTabIndex == 1,
                     onClick = { selectedTabIndex = 1 },
-                    text = { Text("ASSIGNED (${assignedOrders.size})", fontWeight = FontWeight.Bold) }
+                    modifier = Modifier.weight(1f)
                 )
-                Tab(
-                    selected = selectedTabIndex == 2,
+                ExactTabPill(
+                    title = "CLOSED",
+                    count = completedOrders.size,
+                    isSelected = selectedTabIndex == 2,
                     onClick = { selectedTabIndex = 2 },
-                    text = { Text("CLOSED (${completedOrders.size})", fontWeight = FontWeight.Bold) }
+                    modifier = Modifier.weight(1f)
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // Work Orders List
+            // Work Orders List / Empty State
             if (filteredOrders.isEmpty()) {
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center
+                        .weight(1f)
+                        .padding(bottom = 60.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
+                    Surface(
+                        modifier = Modifier.size(64.dp),
+                        shape = CircleShape,
+                        color = Color(0xFFF1F5F9),
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.ContentPaste,
+                                contentDescription = null,
+                                tint = Color(0xFF94A3B8),
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = if (filterByDate) "No work orders scheduled for $selectedDate" else "No work orders found",
+                        text = "No work orders found",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0F172A),
+                        fontSize = 17.sp
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Tap + New Work Order to create\nand assign a task",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = Color(0xFF64748B),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        fontSize = 14.sp
                     )
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    contentPadding = PaddingValues(bottom = 80.dp, top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(filteredOrders) { order ->
                         WorkOrderScheduleItem(
                             order = order,
+                            isAdmin = true,
                             onClick = { onWorkOrderClick(order.id) }
                         )
                     }
                 }
             }
         }
+
+    }
+
+    if (showMessageDialog) {
+        LaunchedEffect(messages) {
+            messages.filter { !it.isRead && it.senderId != currentUserId }.forEach { msg ->
+                viewModel.markMessageAsRead(msg.id)
+            }
+        }
+
+        DispatchChatScreen(
+            messages = messages,
+            userId = currentUserId,
+            fullName = currentUserName,
+            allUsers = allUsers,
+            isAdmin = true,
+            onDismiss = { showMessageDialog = false },
+            onSendMessage = { messageId, text, recipientId, mediaUrl, mediaType, mediaUrls, mediaTypes ->
+                viewModel.sendMessage(
+                    messageId = messageId,
+                    senderId = currentUserId,
+                    senderName = currentUserName,
+                    recipientId = recipientId,
+                    text = text,
+                    mediaUrl = mediaUrl,
+                    mediaType = mediaType,
+                    mediaUrls = mediaUrls,
+                    mediaTypes = mediaTypes
+                )
+            },
+            onMarkAsRead = { messageId ->
+                viewModel.markMessageAsRead(messageId)
+            }
+        )
     }
 
     if (showLogoutDialog) {
@@ -335,60 +490,133 @@ fun AdminDashboardScreen(
                         showLogoutDialog = false
                         onLogout()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
                 ) {
-                    Text("Logout", fontWeight = FontWeight.Bold)
+                    Text("Logout", fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
-                    Text("Cancel")
+                    Text("Cancel", color = Color(0xFF64748B))
+                }
+            },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(20.dp)
+        )
+    }
+}
+}
+
+@Composable
+private fun ExactMetricCard(
+    value: String,
+    line1: String,
+    line2: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconBgColor: Color,
+    iconTint: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.height(96.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        shadowElevation = 1.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                color = iconBgColor,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.size(48.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(24.dp))
                 }
             }
-        )
+            Spacer(modifier = Modifier.width(16.dp))
+            Column {
+                Text(
+                    text = value,
+                    color = Color(0xFF0F172A),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 28.sp
+                )
+                Text(
+                    text = line1,
+                    color = Color(0xFF64748B),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    lineHeight = 14.sp
+                )
+                Text(
+                    text = line2,
+                    color = Color(0xFF64748B),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    lineHeight = 14.sp
+                )
+            }
+        }
     }
 }
 
 @Composable
-fun MetricCard(
+private fun ExactTabPill(
     title: String,
-    value: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    color: Color,
+    count: Int,
+    isSelected: Boolean,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+    Column(
+        modifier = modifier
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
         ) {
+            Text(
+                text = title,
+                color = if (isSelected) Color(0xFF0284C7) else Color(0xFF64748B),
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 13.sp,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.width(6.dp))
             Surface(
-                color = color.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.size(40.dp)
+                color = if (isSelected) Color(0xFFEFF6FF) else Color(0xFFF1F5F9),
+                shape = RoundedCornerShape(100.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-                }
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
                 Text(
-                    text = value,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = count.toString(),
+                    color = if (isSelected) Color(0xFF0284C7) else Color(0xFF64748B),
+                    fontWeight = FontWeight.Black,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Active Underline Indicator
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.85f)
+                .height(3.dp)
+                .background(if (isSelected) Color(0xFF0284C7) else Color.Transparent, RoundedCornerShape(2.dp))
+        )
     }
 }

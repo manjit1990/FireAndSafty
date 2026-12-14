@@ -28,28 +28,31 @@ class OverdueTaskReceiver : BroadcastReceiver(), KoinComponent {
     private val notificationService: NotificationService by inject()
 
     override fun onReceive(context: Context, intent: Intent) {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                // Check if user is authenticated before querying Firestore
-                if (userRepository.getCurrentUser() == null) {
-                    println("OverdueTaskReceiver skipped: No authenticated user")
-                    return@launch
-                }
+        try {
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    // Check if user is authenticated before querying Firestore
+                    if (userRepository.getCurrentUser() == null) {
+                        println("OverdueTaskReceiver skipped: No authenticated user")
+                        return@launch
+                    }
 
-                val workOrders = repository.getWorkOrders().first()
-                val now: Instant = Clock.System.now()
-                val startOverdueCount = workOrders.count { it.checkIfOverdue(now) }
-                val completionOverdueCount = workOrders.count { it.checkIfCompletionOverdue(now) }
+                    val workOrders = repository.getWorkOrders().first()
+                    val now: Instant = Clock.System.now()
+                    val startOverdueCount = workOrders.count { it.checkIfOverdue(now) }
+                    val completionOverdueCount = workOrders.count { it.checkIfCompletionOverdue(now) }
 
-                if (startOverdueCount > 0 || completionOverdueCount > 0) {
-                    notificationService.showOverdueNotification(startOverdueCount, completionOverdueCount)
+                    if (startOverdueCount > 0 || completionOverdueCount > 0) {
+                        notificationService.showOverdueNotification(startOverdueCount, completionOverdueCount)
+                    }
+                } catch (e: Exception) {
+                    println("OverdueTaskReceiver error: ${e.message}")
+                } finally {
+                    scheduleNextAlarm(context)
                 }
-            } catch (e: Exception) {
-                println("OverdueTaskReceiver error: ${e.message}")
-            } finally {
-                // Reschedule alarm for 5 minutes later safely
-                scheduleNextAlarm(context)
             }
+        } catch (e: Exception) {
+            println("OverdueTaskReceiver onReceive error: ${e.message}")
         }
     }
 
@@ -57,11 +60,17 @@ class OverdueTaskReceiver : BroadcastReceiver(), KoinComponent {
         try {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
             val intent = Intent(context, OverdueTaskReceiver::class.java)
-            val pendingIntent = PendingIntent.getBroadcast(
-                context, 
-                0, 
-                intent, 
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                0,
+                intent,
+                flags
             )
 
             val interval = 5 * 60 * 1000L
@@ -88,7 +97,7 @@ class OverdueTaskReceiver : BroadcastReceiver(), KoinComponent {
                     )
                 }
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(
+                alarmManager.setAndAllowWhileIdle(
                     AlarmManager.ELAPSED_REALTIME_WAKEUP,
                     triggerAt,
                     pendingIntent
@@ -100,32 +109,8 @@ class OverdueTaskReceiver : BroadcastReceiver(), KoinComponent {
                     pendingIntent
                 )
             }
-        } catch (_: SecurityException) {
-            // Fallback to inexact alarm if exact alarm permission is denied
-            try {
-                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-                val intent = Intent(context, OverdueTaskReceiver::class.java)
-                val pendingIntent = PendingIntent.getBroadcast(
-                    context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                val triggerAt = SystemClock.elapsedRealtime() + (5 * 60 * 1000L)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    alarmManager.setAndAllowWhileIdle(
-                        AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                        triggerAt,
-                        pendingIntent
-                    )
-                } else {
-                    alarmManager.set(
-                        AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                        triggerAt,
-                        pendingIntent
-                    )
-                }
-            } catch (_: Exception) {
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
+            // Safe silent catch on older devices
         }
     }
 }

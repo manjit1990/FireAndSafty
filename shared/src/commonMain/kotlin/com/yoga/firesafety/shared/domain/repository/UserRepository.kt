@@ -11,5 +11,15 @@ interface UserRepository {
     suspend fun updateUserRole(userId: String, role: Role)
     suspend fun getCurrentUser(): User?
     suspend fun updateUserProfile(userId: String, firstName: String, lastName: String, phoneNumber: String, profileImageUrl: String?)
+    suspend fun updateTechnicianSchedule(
+        userId: String,
+        availabilityDays: List<Int>,
+        availabilityTimeZone: String?,
+        availabilityStart: String?,
+        availabilityEnd: String?,
+        unavailableDates: List<String>,
+        certifications: List<String>,
+        travelBufferMinutes: Int
+    )
     fun observeUser(userId: String): Flow<User?>
 }

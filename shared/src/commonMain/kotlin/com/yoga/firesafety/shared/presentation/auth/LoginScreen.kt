@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -44,6 +46,9 @@ fun LoginScreen(
 
     LaunchedEffect(state) {
         when (state) {
+            is LoginState.Loading -> {
+                isLoading = true
+            }
             is LoginState.Success -> {
                 isLoading = false
                 onLoginSuccess((state as LoginState.Success).role)
@@ -51,9 +56,13 @@ fun LoginScreen(
             is LoginState.Error -> {
                 isLoading = false
             }
-            else -> {}
+            else -> {
+                isLoading = false
+            }
         }
     }
+
+    val isCurrentlyLoading = isLoading || state is LoginState.Loading
 
     Box(
         modifier = Modifier
@@ -98,7 +107,7 @@ fun LoginScreen(
             
             // Login Card
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -120,6 +129,8 @@ fun LoginScreen(
                         onValueChange = { email = it },
                         placeholder = { Text("Email Address", color = Color(0xFF131A30).copy(alpha = 0.3f)) },
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(20.dp)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        enabled = !isCurrentlyLoading,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         singleLine = true,
@@ -140,11 +151,13 @@ fun LoginScreen(
                         leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(20.dp)) },
                         trailingIcon = {
                             val image = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
-                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }, enabled = !isCurrentlyLoading) {
                                 Icon(imageVector = image, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color(0xFF131A30).copy(alpha = 0.3f))
                             }
                         },
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        enabled = !isCurrentlyLoading,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         singleLine = true,
@@ -160,18 +173,20 @@ fun LoginScreen(
                     
                     Button(
                         onClick = {
-                            isLoading = true
-                            viewModel.login(email, password)
+                            if (email.isNotBlank() && password.isNotBlank()) {
+                                isLoading = true
+                                viewModel.login(email, password)
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6)),
-                        enabled = !isLoading && state !is LoginState.Loading
+                        enabled = !isCurrentlyLoading && email.isNotBlank() && password.isNotBlank()
                     ) {
-                        if (isLoading || state is LoginState.Loading) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                        if (isCurrentlyLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Color.White, strokeWidth = 2.5.dp)
                         } else {
                             Text("SIGN IN", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                         }
@@ -229,6 +244,41 @@ fun LoginScreen(
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
                 )
+            }
+        }
+
+        if (isCurrentlyLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.4f))
+                    .clickable(enabled = false) {},
+                contentAlignment = Alignment.Center
+            ) {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = Color(0xFF3B82F6),
+                            strokeWidth = 3.dp,
+                            modifier = Modifier.size(44.dp)
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "Signing in...",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF131A30)
+                        )
+                    }
+                }
             }
         }
     }

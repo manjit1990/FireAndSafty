@@ -4,10 +4,12 @@ import com.yoga.firesafety.shared.data.repository.FirebaseWorkOrderRepository
 import com.yoga.firesafety.shared.data.repository.FirebaseUserRepository
 import com.yoga.firesafety.shared.data.repository.SessionRepositoryImpl
 import com.yoga.firesafety.shared.data.repository.FirebaseMessageRepository
+import com.yoga.firesafety.shared.data.repository.FirebaseInvoiceRepository
 import com.yoga.firesafety.shared.domain.repository.WorkOrderRepository
 import com.yoga.firesafety.shared.domain.repository.UserRepository
 import com.yoga.firesafety.shared.domain.repository.SessionRepository
 import com.yoga.firesafety.shared.domain.repository.MessageRepository
+import com.yoga.firesafety.shared.domain.repository.InvoiceRepository
 import com.yoga.firesafety.shared.data.local.DriverFactory
 import com.yoga.firesafety.shared.db.FireSafetyDatabase
 import com.yoga.firesafety.shared.presentation.auth.LoginViewModel
@@ -57,6 +59,7 @@ val commonModule = module {
     single<SessionRepository> { SessionRepositoryImpl(get()) }
     single<com.yoga.firesafety.shared.domain.repository.TimesheetRepository> { com.yoga.firesafety.shared.data.repository.TimesheetRepositoryImpl(get()) }
     single<MessageRepository> { FirebaseMessageRepository() }
+    single<InvoiceRepository> { FirebaseInvoiceRepository() }
     factory { LoginViewModel(get(), get()) }
     factory { SignupViewModel(get(), get()) }
     factory { UserManagementViewModel(get(), get()) }

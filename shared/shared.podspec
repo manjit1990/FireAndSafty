@@ -12,6 +12,7 @@ Pod::Spec.new do |spec|
     spec.dependency 'FirebaseAuth'
     spec.dependency 'FirebaseCore'
     spec.dependency 'FirebaseFirestore'
+    spec.dependency 'FirebaseStorage'
                 
     if !Dir.exist?('build/cocoapods/framework/Shared.framework') || Dir.empty?('build/cocoapods/framework/Shared.framework')
         raise "

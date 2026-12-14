@@ -1,5 +1,6 @@
 package com.yoga.firesafety.shared.presentation.dashboard
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -128,15 +129,31 @@ fun WorkOrderListScreen(
         workOrders.any { it.status.name == "STARTED" || it.status.name == "IN_PROGRESS" || it.status.name == "LIVE" }
     }
 
+    LaunchedEffect(userId) {
+        if (userId.isNotEmpty()) {
+            viewModel.setTechnicianFilter(userId)
+        }
+    }
+
+    val messages by viewModel.messages.collectAsState()
+    val allUsers by viewModel.allUsers.collectAsState()
+    val unreadCount = messages.count { !it.isRead && it.senderId != userId && (it.recipientId == userId || it.recipientId == "ALL" || it.recipientId == "ADMIN") }
+    var showChatDialog by remember { mutableStateOf(false) }
+
+
+
     val currentViewWorkOrders = remember(workOrders, selectedDate, selectedTabIndex) {
         when (selectedTabIndex) {
+            0 -> { // Home Tab: Show all active work orders assigned to technician
+                workOrders.filter { it.status != com.yoga.firesafety.shared.domain.model.WorkOrderStatus.COMPLETED && it.status != com.yoga.firesafety.shared.domain.model.WorkOrderStatus.CANCELLED }
+            }
             1 -> { // Schedule (Both Day View, List Agenda and Map filter by selected date)
                 workOrders.filter { it.scheduledAt?.startsWith(selectedDate.toString()) == true }
             }
             2 -> { // Timesheet/Archive
                 workOrders.filter { it.status == com.yoga.firesafety.shared.domain.model.WorkOrderStatus.COMPLETED }
             }
-            else -> emptyList()
+            else -> workOrders
         }
     }
 
@@ -253,7 +270,7 @@ fun WorkOrderListScreen(
                             confirmButton = {
                                 TextButton(onClick = {
                                     datePickerState.selectedDateMillis?.let {
-                                        val newDate = KotlinxInstant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.currentSystemDefault()).date
+                                        val newDate = KotlinxInstant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date
                                         viewModel.updateSelectedDate(newDate)
                                     }
                                     showDatePicker = false
@@ -378,7 +395,14 @@ fun WorkOrderListScreen(
                 
                 Box(modifier = Modifier.weight(1f)) {
                     when(selectedTabIndex) {
-                        0 -> TechnicianMapHomeTab(workOrders = workOrders, viewModel = viewModel, userId = userId, fullName = fullName)
+                        0 -> TechnicianMapHomeTab(
+                            workOrders = workOrders,
+                            viewModel = viewModel,
+                            userId = userId,
+                            fullName = fullName,
+                            unreadCount = unreadCount,
+                            onOpenChat = { showChatDialog = true }
+                        )
                         1 -> {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 when (scheduleViewType) {
@@ -417,27 +441,6 @@ fun WorkOrderListScreen(
                                                 workOrders = filteredList
                                             )
 
-                                            filteredList.forEachIndexed { index, order ->
-                                                val hashValue = order.id.hashCode().let { if (it < 0) -it else it }
-                                                val revHashValue = order.id.reversed().hashCode().let { if (it < 0) -it else it }
-                                                val xOffset = (hashValue % 60 + 20) / 100f
-                                                val yOffset = (revHashValue % 50 + 25) / 100f
-                                                
-                                                Box(
-                                                    modifier = Modifier
-                                                        .align(Alignment.TopStart)
-                                                        .offset(
-                                                            x = (320 * xOffset).dp,
-                                                            y = (200 * yOffset).dp
-                                                        )
-                                                ) {
-                                                    MapPinpoint(
-                                                        isSelected = selectedOrderOnMap?.id == order.id,
-                                                        onClick = { selectedOrderOnMap = order }
-                                                    )
-                                                }
-                                            }
-
                                             selectedOrderOnMap?.let { order ->
                                                 val isCompleted = order.status == com.yoga.firesafety.shared.domain.model.WorkOrderStatus.COMPLETED
                                                 val startStr = order.scheduledAt?.substringAfter("T")?.take(5) ?: "12:00"
@@ -447,7 +450,7 @@ fun WorkOrderListScreen(
                                                     onClick = { onWorkOrderClick(order) },
                                                     modifier = Modifier
                                                         .align(Alignment.BottomCenter)
-                                                        .padding(horizontal = 16.dp, vertical = 24.dp)
+                                                        .padding(start = 16.dp, end = 16.dp, bottom = 105.dp)
                                                         .fillMaxWidth(),
                                                     color = Color.White,
                                                     shape = RoundedCornerShape(20.dp),
@@ -488,8 +491,12 @@ fun WorkOrderListScreen(
                                                         }
                                                         IconButton(
                                                             onClick = {
-                                                                val url = "https://www.google.com/maps/search/?api=1&query=${order.buildingName}, ${order.address}".replace(" ", "%20")
-                                                                try { uriHandler.openUri(url) } catch (e: Exception) {}
+                                                                val query = "${order.buildingName}, ${order.address}".replace("\n", " ").trim().replace(" ", "+")
+                                                                try {
+                                                                    uriHandler.openUri("geo:0,0?q=$query")
+                                                                } catch (e: Exception) {
+                                                                    try { uriHandler.openUri("https://www.google.com/maps/search/?api=1&query=$query") } catch (_: Exception) {}
+                                                                }
                                                             },
                                                             modifier = Modifier.size(40.dp).background(Color(0xFF3B82F6).copy(alpha = 0.1f), CircleShape)
                                                         ) {
@@ -504,7 +511,11 @@ fun WorkOrderListScreen(
                             }
                         }
                         2 -> TimesheetScreen(viewModel = timesheetViewModel)
-                        3 -> MoreScreen(onLogout = onLogout, timesheetViewModel = timesheetViewModel)
+                        3 -> MoreScreen(
+                            onLogout = onLogout,
+                            timesheetViewModel = timesheetViewModel,
+                            onOpenSupportChat = { showChatDialog = true }
+                        )
                     }
                 }
 
@@ -518,6 +529,38 @@ fun WorkOrderListScreen(
                 onTabSelected = { viewModel.updateSelectedTab(it) }
             )
         }
+    }
+
+    if (showChatDialog) {
+        LaunchedEffect(messages) {
+            messages.filter { !it.isRead && it.senderId != userId }.forEach { msg ->
+                viewModel.markMessageAsRead(msg.id)
+            }
+        }
+
+        DispatchChatScreen(
+            messages = messages,
+            userId = userId,
+            fullName = fullName,
+            allUsers = allUsers,
+            onDismiss = { showChatDialog = false },
+            onSendMessage = { messageId, text, recipientId, mediaUrl, mediaType, mediaUrls, mediaTypes ->
+                viewModel.sendMessage(
+                    messageId = messageId,
+                    senderId = userId,
+                    senderName = fullName,
+                    recipientId = recipientId,
+                    text = text,
+                    mediaUrl = mediaUrl,
+                    mediaType = mediaType,
+                    mediaUrls = mediaUrls,
+                    mediaTypes = mediaTypes
+                )
+            },
+            onMarkAsRead = { messageId ->
+                viewModel.markMessageAsRead(messageId)
+            }
+        )
     }
 
     if (isFullScreenMapOpen) {
@@ -559,11 +602,16 @@ fun DayViewTimeline(
 ) {
     val completedCount = workOrders.count { it.status == com.yoga.firesafety.shared.domain.model.WorkOrderStatus.COMPLETED }
     val totalCount = workOrders.size
+    val hourHeight = 80.dp
 
-    val hours = listOf(
-        "8 AM", "9 AM", "10 AM", "11 AM", "12 PM", 
-        "1 PM", "2 PM", "3 PM", "4 PM", "5 PM", "6 PM"
-    )
+    val hours = (0..23).map { h ->
+        when {
+            h == 0 -> "12 AM"
+            h < 12 -> "$h AM"
+            h == 12 -> "12 PM"
+            else -> "${h - 12} PM"
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -597,115 +645,175 @@ fun DayViewTimeline(
 
         HorizontalDivider(color = Color.Black.copy(alpha = 0.08f))
 
-        // Hourly Timeline Grid
-        hours.forEach { hourStr ->
-            val hourSlotOrders = workOrders.filter { order ->
-                val start = order.scheduledAt?.substringAfter("T")?.take(2)?.toIntOrNull() ?: -1
-                val slotHour = when {
-                    hourStr.contains("AM") -> {
-                        val h = hourStr.substringBefore(" ").toInt()
-                        if (h == 12) 0 else h
-                    }
-                    hourStr.contains("PM") -> {
-                        val h = hourStr.substringBefore(" ").toInt()
-                        if (h == 12) 12 else h + 12
-                    }
-                    else -> -1
-                }
-                start == slotHour
-            }
+        // Each appointment is positioned and sized by its actual start and end times.
+        val timelineItems = workOrders.mapNotNull { order ->
+            val startMinute = parseTimelineMinute(order.scheduledAt) ?: return@mapNotNull null
+            val endMinute = parseTimelineMinute(order.scheduledEnd)
+            val durationMinutes = ((endMinute ?: (startMinute + 60)) - startMinute)
+                .takeIf { it > 0 }
+                ?.coerceAtMost(24 * 60 - startMinute)
+                ?: 60
+            TimelineItem(order, startMinute, durationMinutes)
+        }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 64.dp)
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Text(
-                    text = hourStr,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF131A30).copy(alpha = 0.4f),
-                    modifier = Modifier.width(56.dp).padding(top = 4.dp),
-                    fontSize = 12.sp
-                )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(hourHeight * 24)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                hours.forEachIndexed { hour, hourLabel ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(hourHeight),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Text(
+                            text = hourLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF131A30).copy(alpha = 0.4f),
+                            modifier = Modifier.width(56.dp).padding(top = 4.dp),
+                            fontSize = 12.sp
+                        )
 
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (hourSlotOrders.isEmpty()) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(32.dp)
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .padding(start = 8.dp)
                         ) {
                             HorizontalDivider(
-                                color = Color.Black.copy(alpha = 0.03f),
-                                modifier = Modifier.align(Alignment.Center)
+                                color = Color.Black.copy(alpha = 0.04f),
+                                modifier = Modifier.align(Alignment.TopStart)
                             )
                         }
-                    } else {
-                        hourSlotOrders.forEach { order ->
-                            val isCompleted = order.status == com.yoga.firesafety.shared.domain.model.WorkOrderStatus.COMPLETED
-                            Surface(
-                                onClick = { onOrderClick(order) },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color.White,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.05f)),
-                                shadowElevation = 1.dp
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${order.type.lowercase().replaceFirstChar { it.uppercase() }} • ${order.buildingName}",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Black,
-                                            color = if (isCompleted) Color(0xFF131A30).copy(alpha = 0.5f) else Color(0xFF131A30),
-                                            fontSize = 14.sp
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = order.address,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color(0xFF131A30).copy(alpha = 0.4f),
-                                            maxLines = 1,
-                                            fontSize = 11.sp
-                                        )
-                                    }
+                    }
+                }
+            }
 
-                                    Spacer(modifier = Modifier.width(8.dp))
+            timelineItems.forEach { item ->
+                val order = item.order
+                val startLabel = formatTimelineClock(order.scheduledAt) ?: "Time not set"
+                val endLabel = formatTimelineClock(order.scheduledEnd)
+                val timeRange = if (endLabel != null) {
+                    "$startLabel – $endLabel · ${formatTimelineDuration(item.durationMinutes)}"
+                } else {
+                    "$startLabel · ${formatTimelineDuration(item.durationMinutes)}"
+                }
+                val eventHeight = (hourHeight * (item.durationMinutes / 60f)).coerceAtLeast(64.dp)
+                val isCompleted = order.status == com.yoga.firesafety.shared.domain.model.WorkOrderStatus.COMPLETED
 
-                                    if (isCompleted) {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = "Completed",
-                                            tint = Color(0xFF10B981),
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Default.ChevronRight,
-                                            contentDescription = null,
-                                            tint = Color(0xFF131A30).copy(alpha = 0.2f),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
+                Surface(
+                    onClick = { onOrderClick(order) },
+                    modifier = Modifier
+                        .offset(y = hourHeight * (item.startMinute / 60f))
+                        .padding(start = 64.dp, end = 2.dp)
+                        .fillMaxWidth()
+                        .height(eventHeight),
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isCompleted) Color(0xFFF8FAFC) else Color.White,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (isCompleted) Color(0xFF10B981).copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.06f)
+                    ),
+                    shadowElevation = 1.dp
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = timeRange,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF2563EB),
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "${order.type.lowercase().replaceFirstChar { it.uppercase() }} • ${order.buildingName}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Black,
+                                color = if (isCompleted) Color(0xFF131A30).copy(alpha = 0.5f) else Color(0xFF131A30),
+                                fontSize = 14.sp,
+                                maxLines = 2
+                            )
+                            if (eventHeight >= 72.dp) {
+                                Text(
+                                    text = order.address,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFF131A30).copy(alpha = 0.45f),
+                                    maxLines = 2,
+                                    fontSize = 11.sp
+                                )
                             }
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+                        if (isCompleted) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Completed",
+                                tint = Color(0xFF10B981),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = Color(0xFF131A30).copy(alpha = 0.2f),
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                 }
             }
         }
+    }
+}
+
+private data class TimelineItem(
+    val order: WorkOrder,
+    val startMinute: Int,
+    val durationMinutes: Int
+)
+
+private fun parseTimelineMinute(dateTime: String?): Int? {
+    val time = dateTime?.substringAfter("T", "")?.take(5) ?: return null
+    val parts = time.split(":")
+    if (parts.size != 2) return null
+    val hour = parts[0].toIntOrNull() ?: return null
+    val minute = parts[1].toIntOrNull() ?: return null
+    if (hour !in 0..23 || minute !in 0..59) return null
+    return hour * 60 + minute
+}
+
+private fun formatTimelineClock(dateTime: String?): String? {
+    val minuteOfDay = parseTimelineMinute(dateTime) ?: return null
+    val hour = minuteOfDay / 60
+    val minute = minuteOfDay % 60
+    val displayHour = when {
+        hour == 0 -> 12
+        hour > 12 -> hour - 12
+        else -> hour
+    }
+    val period = if (hour < 12) "AM" else "PM"
+    return "$displayHour:${minute.toString().padStart(2, '0')} $period"
+}
+
+private fun formatTimelineDuration(durationMinutes: Int): String {
+    val hours = durationMinutes / 60
+    val minutes = durationMinutes % 60
+    return when {
+        hours > 0 && minutes > 0 -> "${hours}h ${minutes}m"
+        hours > 0 -> "${hours}h"
+        else -> "${minutes}m"
     }
 }
 
@@ -848,7 +956,8 @@ fun FloatingBottomNav(
 ) {
     Surface(
         modifier = modifier
-            .width(320.dp)
+            .widthIn(max = 420.dp)
+            .fillMaxWidth(0.92f)
             .height(50.dp)
             .shadow(16.dp, RoundedCornerShape(20.dp)),
         color = Color.White,
@@ -917,13 +1026,14 @@ fun CalendarRibbon(
     dateRange: List<LocalDate>,
     scrollState: LazyListState,
     workOrders: List<WorkOrder>,
+    isLightTheme: Boolean = false,
     onDateSelected: (LocalDate) -> Unit
 ) {
     LazyRow(
         state = scrollState,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp, bottom = 0.dp),
+            .padding(vertical = 4.dp),
         contentPadding = PaddingValues(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -934,57 +1044,82 @@ fun CalendarRibbon(
                 workOrders.any { it.scheduledAt?.startsWith(date.toString()) == true }
             }
             
+            val bgColor = when {
+                isSelected && isLightTheme -> Color(0xFF0284C7)
+                isSelected -> Color(0xFF00E5FF)
+                isLightTheme -> Color.White
+                else -> Color(0xFF0D1627)
+            }
+            
+            val textColor = when {
+                isSelected && isLightTheme -> Color.White
+                isSelected -> Color.Black
+                isLightTheme -> Color(0xFF0F172A)
+                else -> Color.White
+            }
+
+            val subTextColor = when {
+                isSelected && isLightTheme -> Color.White.copy(alpha = 0.85f)
+                isSelected -> Color.Black.copy(alpha = 0.8f)
+                isLightTheme -> Color(0xFF64748B)
+                else -> Color(0xFF8E9BAE)
+            }
+
+            val borderColor = when {
+                isSelected -> Color.Transparent
+                isLightTheme -> Color(0xFFE2E8F0)
+                else -> Color(0xFF1B273A)
+            }
+
             Surface(
                 modifier = Modifier
-                    .width(54.dp)
-                    .height(60.dp)
+                    .width(56.dp)
+                    .height(68.dp)
                     .clickable { onDateSelected(date) },
-                color = if (isSelected) Color(0xFF3B82F6) else Color.White,
-                shape = RoundedCornerShape(16.dp),
-                border = if (isSelected) null else androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.03f)),
-                shadowElevation = if (isSelected) 4.dp else 1.dp
+                color = bgColor,
+                shape = RoundedCornerShape(20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                shadowElevation = if (isSelected) 4.dp else if (isLightTheme) 1.dp else 0.dp
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Text(
-                        text = weekday,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) Color.White.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.2f),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 9.sp
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = date.dayOfMonth.toString(),
-                        color = if (isSelected) Color.White else Color(0xFF131A30),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 17.sp
-                    )
-                    if (isSelected) {
-                        Box(
-                            modifier = Modifier
-                                .padding(top = 4.dp)
-                                .size(4.dp)
-                                .background(Color.White, CircleShape)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxSize().padding(vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = weekday,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = subTextColor,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 10.sp
                         )
-                    }
-
-                    if (hasAppointments) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = if (isSelected) Color.White else Color(0xFF10B981),
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = date.dayOfMonth.toString(),
+                            color = textColor,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 18.sp
+                        )
+                        if (isSelected) {
+                            Box(
                                 modifier = Modifier
-                                    .size(14.dp)
-                                    .align(Alignment.TopEnd)
-                                    .padding(top = 4.dp, end = 4.dp)
+                                    .padding(top = 3.dp)
+                                    .size(4.dp)
+                                    .background(if (isLightTheme) Color.White else Color.Black, CircleShape)
                             )
                         }
+                    }
+
+                    if (hasAppointments && !isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .align(Alignment.TopEnd)
+                                .offset(x = (-8).dp, y = 8.dp)
+                                .background(Color(0xFF10B981), CircleShape)
+                        )
                     }
                 }
             }
@@ -997,7 +1132,9 @@ fun TechnicianMapHomeTab(
     workOrders: List<WorkOrder>,
     viewModel: WorkOrderViewModel,
     userId: String,
-    fullName: String
+    fullName: String,
+    unreadCount: Int = 0,
+    onOpenChat: () -> Unit = {}
 ) {
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     val scrollState = rememberScrollState()
@@ -1006,29 +1143,6 @@ fun TechnicianMapHomeTab(
         if (userId.isNotEmpty()) {
             viewModel.setTechnicianFilter(userId)
         }
-    }
-
-    val messages by viewModel.messages.collectAsState()
-    val allUsers by viewModel.allUsers.collectAsState()
-    val unreadCount = messages.count { !it.isRead && it.recipientId != userId && it.senderId != userId }
-    var showChatDialog by remember { mutableStateOf(false) }
-
-    if (showChatDialog) {
-        DispatchChatScreen(
-            messages = messages,
-            userId = userId,
-            fullName = fullName,
-            allUsers = allUsers,
-            onDismiss = { showChatDialog = false },
-            onSendMessage = { text, recipientId ->
-                viewModel.sendMessage(
-                    senderId = userId,
-                    senderName = fullName,
-                    recipientId = recipientId,
-                    text = text
-                )
-            }
-        )
     }
     
     // Dynamic Time and Date Logic
@@ -1061,9 +1175,18 @@ fun TechnicianMapHomeTab(
 
     val todayStr = now.date.toString()
     val todaysTasks = remember(workOrders, todayStr) {
-        workOrders.filter { order ->
+        val todayFiltered = workOrders.filter { order ->
             order.scheduledAt?.startsWith(todayStr) == true &&
-            order.status != com.yoga.firesafety.shared.domain.model.WorkOrderStatus.COMPLETED
+            order.status != com.yoga.firesafety.shared.domain.model.WorkOrderStatus.COMPLETED &&
+            order.status != com.yoga.firesafety.shared.domain.model.WorkOrderStatus.CANCELLED
+        }
+        if (todayFiltered.isNotEmpty()) {
+            todayFiltered
+        } else {
+            workOrders.filter { order ->
+                order.status != com.yoga.firesafety.shared.domain.model.WorkOrderStatus.COMPLETED &&
+                order.status != com.yoga.firesafety.shared.domain.model.WorkOrderStatus.CANCELLED
+            }
         }
     }
 
@@ -1110,22 +1233,43 @@ fun TechnicianMapHomeTab(
                     )
                 }
                 
-                Surface(
-                    onClick = { showChatDialog = true },
-                    modifier = Modifier.size(44.dp),
-                    shape = CircleShape,
-                    color = Color.White,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.05f)),
-                    shadowElevation = 1.dp
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(20.dp))
-                        if (unreadCount > 0) {
-                            Badge(
-                                modifier = Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 4.dp)
-                            ) {
-                                Text(unreadCount.toString(), fontSize = 10.sp)
-                            }
+                Box {
+                    IconButton(
+                        onClick = {
+                            println("WorkOrderListScreen: Opening DispatchChatScreen!")
+                            onOpenChat()
+                        },
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(Color.White, CircleShape)
+                            .border(1.dp, Color.Black.copy(alpha = 0.08f), CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ChatBubble,
+                            contentDescription = "Dispatch Chat",
+                            tint = Color(0xFF2563EB),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    if (unreadCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 4.dp, y = (-2).dp)
+                                .sizeIn(minWidth = 18.dp, minHeight = 18.dp)
+                                .background(Color(0xFFEF4444), CircleShape)
+                                .border(1.5.dp, Color.White, CircleShape)
+                                .clickable { onOpenChat() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (unreadCount > 9) "9+" else unreadCount.toString(),
+                                color = Color.White,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 10.sp,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
                         }
                     }
                 }
@@ -1142,44 +1286,9 @@ fun TechnicianMapHomeTab(
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     MapView(
-                        modifier = Modifier.fillMaxSize()
-                            .pointerInput(Unit) {
-                                detectDragGestures { change, _ ->
-                                    change.consume()
-                                }
-                            },
+                        modifier = Modifier.fillMaxSize(),
                         workOrders = todaysTasks
                     )
-
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(16.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        repeat(5) {
-                            HorizontalDivider(color = Color.Black.copy(alpha = 0.05f))
-                        }
-                    }
-                    
-                    todaysTasks.take(5).forEach { order ->
-                        val hashValue = order.id.hashCode().let { if (it < 0) -it else it }
-                        val revHashValue = order.id.reversed().hashCode().let { if (it < 0) -it else it }
-                        val xOffset = (hashValue % 60 + 20) / 100f
-                        val yOffset = (revHashValue % 50 + 25) / 100f
-                        
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .offset(
-                                    x = (320 * xOffset).dp,
-                                    y = (200 * yOffset).dp
-                                )
-                        ) {
-                            MapPinpoint(
-                                isSelected = selectedOrderOnMap?.id == order.id,
-                                onClick = { selectedOrderOnMap = order }
-                            )
-                        }
-                    }
 
                     selectedOrderOnMap?.let { order ->
                         Surface(
@@ -1204,8 +1313,12 @@ fun TechnicianMapHomeTab(
                                 }
                                 IconButton(
                                     onClick = {
-                                        val url = "https://www.google.com/maps/search/?api=1&query=${order.buildingName}, ${order.address}".replace(" ", "%20")
-                                        try { uriHandler.openUri(url) } catch (e: Exception) {}
+                                        val query = "${order.buildingName}, ${order.address}".replace("\n", " ").trim().replace(" ", "+")
+                                        try {
+                                            uriHandler.openUri("geo:0,0?q=$query")
+                                        } catch (e: Exception) {
+                                            try { uriHandler.openUri("https://www.google.com/maps/search/?api=1&query=$query") } catch (_: Exception) {}
+                                        }
                                     },
                                     modifier = Modifier.size(32.dp).background(Color(0xFF3B82F6), CircleShape)
                                 ) {
@@ -1238,11 +1351,17 @@ fun TechnicianMapHomeTab(
                     letterSpacing = 1.5.sp
                 )
                 
-                val nextOrder = workOrders.find { order ->
-                    val dateMatches = order.scheduledAt?.startsWith(todayStr) == true
-                    val isLive = order.status.name == "STARTED" || order.status.name == "IN_PROGRESS" || order.status.name == "LIVE"
-                    val isCompleted = order.status == com.yoga.firesafety.shared.domain.model.WorkOrderStatus.COMPLETED
-                    dateMatches && !isLive && !isCompleted
+                val nextOrder = remember(workOrders, todayStr) {
+                    val todayNext = workOrders.find { order ->
+                        val dateMatches = order.scheduledAt?.startsWith(todayStr) == true
+                        val isLive = order.status.name == "STARTED" || order.status.name == "IN_PROGRESS" || order.status.name == "LIVE"
+                        val isCompleted = order.status == com.yoga.firesafety.shared.domain.model.WorkOrderStatus.COMPLETED
+                        dateMatches && !isLive && !isCompleted
+                    }
+                    todayNext ?: workOrders.firstOrNull { order ->
+                        order.status != com.yoga.firesafety.shared.domain.model.WorkOrderStatus.COMPLETED &&
+                        order.status != com.yoga.firesafety.shared.domain.model.WorkOrderStatus.CANCELLED
+                    }
                 }
                 
                 if (nextOrder != null) {

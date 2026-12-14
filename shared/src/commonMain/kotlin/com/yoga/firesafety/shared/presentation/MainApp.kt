@@ -1,10 +1,12 @@
 package com.yoga.firesafety.shared.presentation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -29,31 +31,81 @@ import org.koin.compose.viewmodel.koinViewModel
 fun MainApp(viewModel: MainViewModel = koinViewModel()) {
     val authState by viewModel.authState.collectAsState()
 
-    when (val state = authState) {
-        is AuthState.Loading -> {
-            BrandedSplashScreen()
-        }
-        is AuthState.Unauthenticated -> {
-            MainNavigation("login", viewModel)
-        }
-        is AuthState.Authenticated -> {
-            val startDest = if (state.session.role == Role.ADMIN) "admin_dashboard" else "dashboard"
-            MainNavigation(startDest, viewModel)
-        }
+    if (authState is AuthState.Loading) {
+        BrandedSplashScreen()
+    } else {
+        MainNavigation(mainViewModel = viewModel, authState = authState)
     }
+}
+
+fun isDashboardAdmin(role: Role): Boolean {
+    return role == Role.SUPERADMIN || role == Role.SUPER_ADMIN || role == Role.ADMIN || role == Role.SUBADMIN || role == Role.SUB_ADMIN
 }
 
 @Composable
 fun MainNavigation(
-    startDestination: String,
-    mainViewModel: MainViewModel
+    mainViewModel: MainViewModel,
+    authState: AuthState
 ) {
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = startDestination) {
+
+    LaunchedEffect(authState) {
+        when (val state = authState) {
+            is AuthState.Unauthenticated -> {
+                if (navController.currentDestination?.route != "login") {
+                    navController.navigate("login") {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                    }
+                }
+            }
+            is AuthState.Authenticated -> {
+                val destination = if (isDashboardAdmin(state.session.role)) "admin_dashboard" else "dashboard"
+                if (navController.currentDestination?.route != destination) {
+                    navController.navigate(destination) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                    }
+                }
+            }
+            else -> {}
+        }
+    }
+
+    val startDestination = remember {
+        when (val state = authState) {
+            is AuthState.Authenticated -> if (isDashboardAdmin(state.session.role)) "admin_dashboard" else "dashboard"
+            else -> "login"
+        }
+    }
+
+    val handleLogout = {
+        mainViewModel.logout()
+        try {
+            navController.navigate("login") {
+                popUpTo(navController.graph.id) { inclusive = true }
+            }
+        } catch (_: Exception) {}
+    }
+
+    val frameColor = when (authState) {
+        is AuthState.Authenticated -> if (isDashboardAdmin(authState.session.role)) Color(0xFF070C18) else Color.White
+        else -> Color(0xFFF8F9FB)
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().background(frameColor),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        val appWidth = minOf(maxWidth, 1440.dp)
+        NavHost(
+            navController = navController,
+            startDestination = startDestination,
+            modifier = Modifier.width(appWidth).fillMaxHeight()
+        ) {
         composable("login") {
             LoginScreen(
                 onLoginSuccess = { role ->
-                    val destination = if (role == Role.ADMIN) "admin_dashboard" else "dashboard"
+                    mainViewModel.onAuthenticationCompleted()
+                    val destination = if (isDashboardAdmin(role)) "admin_dashboard" else "dashboard"
                     navController.navigate(destination) {
                         popUpTo("login") { inclusive = true }
                     }
@@ -66,7 +118,8 @@ fun MainNavigation(
         composable("signup") {
             SignupScreen(
                 onSignupSuccess = { role ->
-                    val destination = if (role == Role.ADMIN) "admin_dashboard" else "dashboard"
+                    mainViewModel.onAuthenticationCompleted()
+                    val destination = if (isDashboardAdmin(role)) "admin_dashboard" else "dashboard"
                     navController.navigate(destination) {
                         popUpTo("login") { inclusive = true }
                     }
@@ -82,18 +135,18 @@ fun MainNavigation(
                 onWorkOrderClick = { order ->
                     navController.navigate("work_order_details/${order.id}")
                 },
-                onLogout = { 
-                    mainViewModel.logout()
-                },
+                onLogout = handleLogout,
                 viewModel = viewModel
             )
         }
         composable("admin_dashboard") {
             val viewModel: WorkOrderViewModel = koinViewModel()
             AdminDashboardScreen(
-                onLogout = { 
-                    mainViewModel.logout()
-                },
+                currentUserId = (authState as? AuthState.Authenticated)?.session?.userId.orEmpty(),
+                currentUserName = (authState as? AuthState.Authenticated)?.session?.let {
+                    "${it.firstName.orEmpty()} ${it.lastName.orEmpty()}".trim().ifEmpty { it.email }
+                }.orEmpty(),
+                onLogout = handleLogout,
                 onCreateOrderClick = { navController.navigate("create_work_order") },
                 onManageUsersClick = { navController.navigate("user_management") },
                 onWorkOrderClick = { orderId -> 
@@ -139,6 +192,7 @@ fun MainNavigation(
             val viewModel: WorkOrderViewModel = koinViewModel()
             val workOrders by viewModel.workOrders.collectAsState()
             val order = workOrders.find { it.id == orderId }
+            val signedInSession = (authState as? AuthState.Authenticated)?.session
             
             if (order != null) {
                 WorkOrderDetailsScreen(
@@ -146,8 +200,13 @@ fun MainNavigation(
                     onBackClick = { navController.popBackStack() },
                     onStartVisit = { viewModel.startVisit(order.id) },
                     onCompleteVisit = { navController.navigate("complete_visit/${order.id}") },
+                    currentUserId = signedInSession?.userId.orEmpty(),
+                    currentUserName = listOfNotNull(signedInSession?.firstName, signedInSession?.lastName)
+                        .joinToString(" ")
+                        .ifBlank { signedInSession?.email?.substringBefore("@") ?: "Team Member" },
+                    viewModel = viewModel,
                     onChecklistClick = { type: String ->
-                        navController.navigate("inspection_form/$type")
+                        navController.navigate("inspection_form/${order.id}/$type")
                     }
                 )
             }
@@ -172,22 +231,60 @@ fun MainNavigation(
             arguments = listOf(navArgument("orderId") { type = androidx.navigation.NavType.StringType })
         ) { backStackEntry ->
             val orderId = backStackEntry.savedStateHandle.get<String>("orderId") ?: ""
+            val signedInSession = (authState as? AuthState.Authenticated)?.session
             AdminWorkOrderDetailsScreen(
                 orderId = orderId,
                 onBackClick = { navController.popBackStack() },
-                onEditClick = { id -> navController.navigate("schedule_work_order/$id") }
+                onEditClick = { id -> navController.navigate("schedule_work_order/$id") },
+                onOpenInspection = { formType -> navController.navigate("inspection_form/$orderId/$formType") },
+                currentUserId = signedInSession?.userId.orEmpty(),
+                currentUserName = listOfNotNull(signedInSession?.firstName, signedInSession?.lastName)
+                    .joinToString(" ")
+                    .ifBlank { signedInSession?.email?.substringBefore("@") ?: "Team Member" }
+            )
+        }
+        composable(
+            "inspection_form/{orderId}/{formType}",
+            arguments = listOf(
+                navArgument("orderId") { type = androidx.navigation.NavType.StringType },
+                navArgument("formType") { type = androidx.navigation.NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val orderId = backStackEntry.savedStateHandle.get<String>("orderId") ?: ""
+            val formType = backStackEntry.savedStateHandle.get<String>("formType") ?: "inspection"
+            val viewModel: WorkOrderViewModel = koinViewModel()
+            InspectionFormScreen(
+                orderId = orderId,
+                formType = formType,
+                currentUserName = (authState as? AuthState.Authenticated)?.session?.let {
+                    listOfNotNull(it.firstName, it.lastName).joinToString(" ").ifBlank { it.email.substringBefore("@") }
+                }.orEmpty(),
+                onBackClick = { navController.popBackStack() },
+                onSaveClick = { formData ->
+                    viewModel.saveInspectionForm(orderId, formType, formData)
+                    navController.popBackStack()
+                }
             )
         }
         composable(
             "inspection_form/{formType}",
-            arguments = listOf(navArgument("formType") { type = androidx.navigation.NavType.StringType })
+            arguments = listOf(
+                navArgument("formType") { type = androidx.navigation.NavType.StringType }
+            )
         ) { backStackEntry ->
             val formType = backStackEntry.savedStateHandle.get<String>("formType") ?: "inspection"
             InspectionFormScreen(
+                orderId = "",
                 formType = formType,
+                currentUserName = (authState as? AuthState.Authenticated)?.session?.let {
+                    listOfNotNull(it.firstName, it.lastName).joinToString(" ").ifBlank { it.email.substringBefore("@") }
+                }.orEmpty(),
                 onBackClick = { navController.popBackStack() },
-                onSaveClick = { navController.popBackStack() }
+                onSaveClick = {
+                    navController.popBackStack()
+                }
             )
+        }
         }
     }
 }

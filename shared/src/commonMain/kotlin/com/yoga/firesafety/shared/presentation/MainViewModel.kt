@@ -32,20 +32,14 @@ class MainViewModel(
         viewModelScope.launch {
             try {
                 val currentSession = withTimeoutOrNull(SESSION_CHECK_TIMEOUT_MS) {
-                    val session = sessionRepository.getSession()
-                    val firebaseUser = Firebase.auth.currentUser
-
-                    if (session != null && firebaseUser != null) {
-                        session
-                    } else {
-                        null
-                    }
+                    val firebaseUser = Firebase.auth.authStateChanged.first() ?: return@withTimeoutOrNull null
+                    restoreSession(firebaseUser.uid)
                 }
 
                 if (currentSession != null) {
-                    _authState.value = AuthState.Authenticated(currentSession)
-                    startMonitoring(currentSession.userId)
+                    activateSession(currentSession)
                 } else {
+                    sessionRepository.clearSession()
                     _authState.value = AuthState.Unauthenticated
                 }
             } catch (exception: CancellationException) {
@@ -60,16 +54,82 @@ class MainViewModel(
         }
     }
 
+    private suspend fun restoreSession(firebaseUserId: String): UserSession? {
+        val cachedSession = sessionRepository.getSession()
+        if (cachedSession?.userId == firebaseUserId) return cachedSession
+
+        val user = userRepository.getCurrentUser()?.takeIf { it.id == firebaseUserId } ?: return null
+        return UserSession(
+            userId = user.id,
+            email = user.email,
+            firstName = user.firstName,
+            lastName = user.lastName,
+            role = user.role,
+            token = "firebase_token"
+        ).also { session ->
+            sessionRepository.saveSession(
+                session.userId,
+                session.email,
+                session.firstName,
+                session.lastName,
+                session.role,
+                session.token
+            )
+        }
+    }
+
+    private fun activateSession(session: UserSession) {
+        _authState.value = AuthState.Authenticated(session)
+        startMonitoring(session.userId)
+    }
+
+    fun onAuthenticationCompleted() {
+        viewModelScope.launch {
+            try {
+                val firebaseUser = Firebase.auth.currentUser
+                    ?: Firebase.auth.authStateChanged.first()
+                val session = firebaseUser?.let { restoreSession(it.uid) }
+                if (session != null) {
+                    activateSession(session)
+                } else {
+                    _authState.value = AuthState.Unauthenticated
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _authState.value = AuthState.Unauthenticated
+            }
+        }
+    }
+
     private fun startMonitoring(userId: String) {
         monitoringJob?.cancel()
         monitoringJob = viewModelScope.launch {
             val currentDeviceId = deviceIdProvider.getDeviceId()
+            var isFirstEmission = true
             userRepository.observeUser(userId)
                 .filterNotNull()
                 .collect { user ->
-                    // If deviceId exists in DB and doesn't match current device, force logout
-                    if (user.deviceId != null && user.deviceId != currentDeviceId) {
-                        logout()
+                    if (isFirstEmission) {
+                        isFirstEmission = false
+                        // On first emission, sync deviceId in DB if needed without triggering logout
+                        if (user.deviceId != currentDeviceId) {
+                            runCatching {
+                                userRepository.updateUserProfile(
+                                    user.id,
+                                    user.firstName,
+                                    user.lastName,
+                                    user.phoneNumber,
+                                    user.profileImageUrl
+                                )
+                            }
+                        }
+                    } else {
+                        // Only logout if another device subsequently signs in and changes the DB deviceId
+                        if (user.deviceId != null && user.deviceId != currentDeviceId) {
+                            println("Device mismatch detected! DB: ${user.deviceId}, Current: $currentDeviceId. Auto logging out...")
+                            logout()
+                        }
                     }
                 }
         }
@@ -93,7 +153,7 @@ class MainViewModel(
     }
 
     private companion object {
-        const val SESSION_CHECK_TIMEOUT_MS = 2_000L
+        const val SESSION_CHECK_TIMEOUT_MS = 30_000L
     }
 }
 

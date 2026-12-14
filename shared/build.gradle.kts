@@ -44,6 +44,7 @@ kotlin {
         pod("FirebaseCore")
         pod("FirebaseAuth")
         pod("FirebaseFirestore")
+        pod("FirebaseStorage")
     }
 
     js {
@@ -67,6 +68,10 @@ kotlin {
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
 
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
+
         withHostTest {
             isIncludeAndroidResources = true
         }
@@ -74,7 +79,8 @@ kotlin {
 
     sourceSets {
         androidMain.dependencies {
-            implementation(project.dependencies.platform("com.google.firebase:firebase-bom:33.9.0"))
+            api(project.dependencies.platform("com.google.firebase:firebase-bom:33.9.0"))
+            implementation("com.google.firebase:firebase-storage")
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
             implementation(libs.ktor.client.okhttp)
@@ -84,10 +90,14 @@ kotlin {
             implementation(libs.play.services.maps)
         }
         iosMain.dependencies {
+            implementation("dev.gitlive:firebase-storage:2.1.0")
+            implementation(libs.ktor.client.darwin)
             implementation(libs.sqldelight.native.driver)
         }
         val jsMain by getting {
             dependencies {
+                implementation("dev.gitlive:firebase-storage:2.1.0")
+                implementation(libs.ktor.client.js)
                 implementation(libs.sqldelight.web.worker.driver)
                 implementation(npm("@cashapp/sqldelight-sqljs-worker", "2.3.2"))
                 implementation(npm("sql.js", "1.12.0"))

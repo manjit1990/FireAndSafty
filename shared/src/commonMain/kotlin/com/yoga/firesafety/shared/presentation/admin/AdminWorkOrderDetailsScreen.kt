@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.yoga.firesafety.shared.domain.model.WorkOrder
 import com.yoga.firesafety.shared.domain.model.WorkOrderStatus
 import com.yoga.firesafety.shared.presentation.dashboard.WorkOrderViewModel
+import com.yoga.firesafety.shared.presentation.dashboard.NotesTabContent
 import com.yoga.firesafety.shared.presentation.dashboard.formatIsoDateTime
 import com.yoga.firesafety.shared.presentation.dashboard.formatWorkOrderDateTimeRange
 import org.koin.compose.viewmodel.koinViewModel
@@ -31,6 +32,9 @@ fun AdminWorkOrderDetailsScreen(
     orderId: String,
     onBackClick: () -> Unit,
     onEditClick: (String) -> Unit,
+    onOpenInspection: (String) -> Unit = {},
+    currentUserId: String = "",
+    currentUserName: String = "Team Member",
     viewModel: WorkOrderViewModel = koinViewModel()
 ) {
     val workOrders by viewModel.workOrders.collectAsState()
@@ -116,8 +120,12 @@ fun AdminWorkOrderDetailsScreen(
                         
                         Surface(
                             onClick = {
-                                val url = "https://www.google.com/maps/search/?api=1&query=${order.buildingName}, ${order.address}".replace(" ", "%20")
-                                try { uriHandler.openUri(url) } catch (e: Exception) {}
+                                val query = "${order.buildingName}, ${order.address}".replace("\n", " ").trim().replace(" ", "+")
+                                try {
+                                    uriHandler.openUri("geo:0,0?q=$query")
+                                } catch (e: Exception) {
+                                    try { uriHandler.openUri("https://www.google.com/maps/search/?api=1&query=$query") } catch (_: Exception) {}
+                                }
                             },
                             color = Color.Transparent,
                             shape = RoundedCornerShape(8.dp)
@@ -159,6 +167,50 @@ fun AdminWorkOrderDetailsScreen(
                     }
                 }
 
+                // Inspection Checklists & Forms Section
+                AdminDetailSection("Inspection Checklists & Forms") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = { onOpenInspection("monthly") },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.Assignment, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("MONTHLY INSPECTION FORM", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
+
+                        OutlinedButton(
+                            onClick = { onOpenInspection("annual") },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.Verified, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("ANNUAL INSPECTION FORM", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
+
+                        OutlinedButton(
+                            onClick = { onOpenInspection("deficiency") },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.ReportProblem, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("DEFICIENCY REPORT", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                AdminDetailSection("Work Order Notes") {
+                    NotesTabContent(
+                        order = order,
+                        viewModel = viewModel,
+                        currentUserId = currentUserId,
+                        currentUserName = currentUserName
+                    )
+                }
+
                 if (order.status == WorkOrderStatus.COMPLETED) {
                     AdminDetailSection("Job Completion Report") {
                         AdminInfoRow(Icons.Default.AssignmentTurnedIn, "Status", "Verified & Closed")
@@ -182,21 +234,6 @@ fun AdminWorkOrderDetailsScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         order.completionQuestions.forEach { (q, a) ->
                             AdminQuestionRow(q, a)
-                        }
-                        Spacer(modifier = Modifier.height(20.dp))
-                        Text("On-Site Notes", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                        ) {
-                            Text(
-                                text = order.completionNotes ?: "No specific notes recorded by technician.",
-                                modifier = Modifier.padding(16.dp),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                     }
                 }

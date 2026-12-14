@@ -4,7 +4,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 enum class Role {
+    SUPERADMIN,
+    SUPER_ADMIN,
     ADMIN,
+    SUBADMIN,
+    SUB_ADMIN,
     DISPATCHER,
     TECHNICIAN,
     MANAGER

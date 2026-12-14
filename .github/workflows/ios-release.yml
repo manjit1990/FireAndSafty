@@ -1,0 +1,192 @@
+name: iOS IPA
+
+on:
+  push:
+    tags:
+      - "ios-v*"
+  workflow_dispatch:
+    inputs:
+      export_method:
+        description: "App Store Connect for TestFlight/App Store, or Ad Hoc for registered devices"
+        type: choice
+        options:
+          - ad-hoc
+          - app-store-connect
+        default: ad-hoc
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ipa:
+    name: Archive and export signed IPA
+    runs-on: macos-latest
+    env:
+      IOS_EXPORT_METHOD: ${{ inputs.export_method || 'ad-hoc' }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Check signing secrets
+        shell: bash
+        env:
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          for name in IOS_CERTIFICATE_BASE64 IOS_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64 IOS_TEAM_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "Missing GitHub Actions secret: $name" >&2
+              exit 1
+            fi
+          done
+
+      - name: Install CocoaPods
+        run: sudo gem install cocoapods --no-document
+
+      - name: Generate Kotlin framework for CocoaPods
+        run: ./gradlew :shared:generateDummyFramework --stacktrace
+
+      - name: Install iOS pods
+        working-directory: iosApp
+        run: pod install --repo-update
+
+      - name: Build device framework
+        run: ./gradlew :shared:linkPodReleaseFrameworkIosArm64 --stacktrace
+
+      - name: Archive, sign, and export IPA
+        shell: bash
+        env:
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          set -euo pipefail
+
+          keychain_path="$RUNNER_TEMP/ios-build.keychain-db"
+          keychain_password="$(openssl rand -hex 24)"
+          certificate_path="$RUNNER_TEMP/distribution.p12"
+          profile_path="$RUNNER_TEMP/profile.mobileprovision"
+          decoded_profile_path="$RUNNER_TEMP/profile.plist"
+          archive_path="$RUNNER_TEMP/FireSafetyServiceManagement.xcarchive"
+          export_path="$RUNNER_TEMP/ios-export"
+          export_options_path="$RUNNER_TEMP/ExportOptions.plist"
+          bundle_id="$(awk -F= '$1 ~ /^PRODUCT_BUNDLE_IDENTIFIER[[:space:]]*$/ { gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); print $2; exit }' iosApp/Configuration/Config.xcconfig)"
+
+          if [[ -z "$bundle_id" ]]; then
+            echo "Could not read PRODUCT_BUNDLE_IDENTIFIER from Config.xcconfig" >&2
+            exit 1
+          fi
+
+          cleanup() {
+            security delete-keychain "$keychain_path" >/dev/null 2>&1 || true
+            rm -f "$certificate_path" "$profile_path" "$decoded_profile_path"
+            if [[ -n "${profile_uuid:-}" ]]; then
+              rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$profile_uuid.mobileprovision"
+            fi
+            rm -rf "$archive_path" "$export_path"
+          }
+          trap cleanup EXIT
+
+          printf '%s' "$IOS_CERTIFICATE_BASE64" | /usr/bin/base64 -D > "$certificate_path"
+          printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | /usr/bin/base64 -D > "$profile_path"
+
+          security create-keychain -p "$keychain_password" "$keychain_path"
+          security set-keychain-settings -lut 21600 "$keychain_path"
+          security unlock-keychain -p "$keychain_password" "$keychain_path"
+          security list-keychains -d user -s "$keychain_path"
+          security import "$certificate_path" -k "$keychain_path" -P "$IOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain_path"
+          identities="$(security find-identity -v -p codesigning "$keychain_path")"
+          printf '%s\n' "$identities"
+          if ! grep -q 'Apple Distribution:' <<< "$identities"; then
+            echo "The imported certificate has no valid Apple Distribution identity" >&2
+            exit 1
+          fi
+
+          security cms -D -i "$profile_path" > "$decoded_profile_path"
+          profile_uuid="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$decoded_profile_path")"
+          profile_name="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$decoded_profile_path")"
+          profile_app_id="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$decoded_profile_path")"
+          if [[ "$profile_app_id" != *".$bundle_id" ]]; then
+            echo "Provisioning profile application identifier does not match $bundle_id" >&2
+            exit 1
+          fi
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$profile_path" "$HOME/Library/MobileDevice/Provisioning Profiles/$profile_uuid.mobileprovision"
+
+          xcodebuild archive \
+            -workspace iosApp/iosApp.xcworkspace \
+            -scheme iosApp \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$archive_path" \
+            DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
+            PRODUCT_BUNDLE_IDENTIFIER="$bundle_id" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE="$profile_uuid" \
+            PROVISIONING_PROFILE_SPECIFIER="$profile_name" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $keychain_path"
+
+          python3 - "$export_options_path" "$IOS_EXPORT_METHOD" "$IOS_TEAM_ID" "$bundle_id" "$profile_name" <<'PY'
+          import plistlib
+          import sys
+
+          path, method, team_id, bundle_id, profile_name = sys.argv[1:]
+          options = {
+              "destination": "export",
+              "method": method,
+              "signingStyle": "manual",
+              "teamID": team_id,
+              "provisioningProfiles": {bundle_id: profile_name},
+          }
+          with open(path, "wb") as output:
+              plistlib.dump(options, output)
+          PY
+
+          xcodebuild -exportArchive \
+            -archivePath "$archive_path" \
+            -exportOptionsPlist "$export_options_path" \
+            -exportPath "$export_path"
+
+          ipa_path="$(find "$export_path" -maxdepth 1 -name '*.ipa' -print -quit)"
+          if [[ -z "$ipa_path" ]]; then
+            echo "Xcode did not produce an IPA" >&2
+            exit 1
+          fi
+          cp "$ipa_path" "$GITHUB_WORKSPACE/FireSafetyServiceManagement.ipa"
+          unzip -t "$GITHUB_WORKSPACE/FireSafetyServiceManagement.ipa"
+
+      - name: Upload signed IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FireSafetyServiceManagement-ipa
+          path: FireSafetyServiceManagement.ipa
+          if-no-files-found: error
+          retention-days: 30

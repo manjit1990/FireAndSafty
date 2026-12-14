@@ -14,7 +14,9 @@ kotlin {
     }
 }
 dependencies {
+    coreLibraryDesugaring(libs.desugarJdkLibs)
     implementation(project(":shared"))
+    implementation(platform("com.google.firebase:firebase-bom:33.9.0"))
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
@@ -59,6 +61,7 @@ android {
         }
     }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }

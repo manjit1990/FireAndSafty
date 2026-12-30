@@ -123,7 +123,7 @@ private fun mapDocument(workOrders: List<WorkOrder>): String {
               message.style.cssText = 'font:16px sans-serif;color:#475569;padding:24px;text-align:center';
               document.body.replaceChildren(message);
             } else {
-              const map = L.map('map', { zoomControl: true }).setView([markers[0].lat, markers[0].lng], 11);
+              const map = L.map('map', { zoomControl: true }).setView([markers[0].lat, markers[0].lng], 16);
               L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 19,
                 attribution: '&copy; OpenStreetMap contributors'

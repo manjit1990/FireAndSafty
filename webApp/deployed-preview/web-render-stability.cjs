@@ -17,7 +17,7 @@ assert(s.includes('if(this.__fsCanvasSize&&this.__fsCanvasSize[0]===a&&this.__fs
 assert(s.includes('if(a<=0||u<=0)return;'));
 const fakeCanvas={width:0,height:0,style:{}}, counts={resize:0,renderer:0,draw:0};
 const fixture={hc6_1:fakeCanvas,nc6_1:{r5m:()=>2},oc6_1:{eau:()=>counts.resize++},tc6_1:{i5m:()=>counts.renderer++,t5l:()=>counts.draw++},uc6_1:{vbn:()=>{}}};
-const c=vm.createContext({I5:{},m:x=>x,S:x=>x,L:x=>x,x:(r)=>r.w,q:(r)=>r.h,ot:Math.round,I:()=>0,T:()=>0,P:x=>x,A:()=>0,z:function(){}});
+const c=vm.createContext({window:{},I5:{},m:x=>x,S:x=>x,L:x=>x,x:(r)=>r.w,q:(r)=>r.h,ot:Math.round,I:()=>0,T:()=>0,P:x=>x,A:()=>0,z:function(){}});
 vm.runInContext(section(s,'m(I5).xan=function(r){','function M5(r)'),c);
 for(let i=0;i<100;i++)c.I5.xan.call(fixture,{w:390,h:844});
 assert.deepEqual(counts,{resize:1,renderer:1,draw:1});

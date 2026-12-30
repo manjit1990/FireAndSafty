@@ -155,7 +155,7 @@
   & textarea {resize:vertical}
   & .wide {grid-column:1/-1}
   & #site-preview:empty {display:none}
-  & #addresses:not(:empty) {margin-top:4px;border:1px solid var(--line);border-radius:9px;max-height: min(32vh,240px);overflow:auto;overscroll-behavior:contain}
+  & #addresses:not(:empty) {margin-top:4px;border:1px solid var(--line);border-radius:9px;max-height: min(32vh,240px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
   & #addresses [role=option] {cursor:pointer;padding:10px 13px;font-weight:550;overflow-wrap:anywhere}
   & #addresses [role=option]:hover, & #addresses [aria-selected=true] {background:var(--hover);color:var(--link)}
   & #addresses:not(:empty) + small {text-align:right}

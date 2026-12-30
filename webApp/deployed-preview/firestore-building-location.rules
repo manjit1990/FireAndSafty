@@ -155,7 +155,9 @@ service cloud.firestore {
         'instructions', 'contacts', 'equipment', 'deficiencies', 'documents',
         'mapAddress', 'latitude', 'longitude',
         'revision', 'updatedBy', 'updatedAt'
-      ]) && validBuildingLocation() && request.resource.data.customerId is string &&
+      ]) && validBuildingLocation() &&
+        (request.method != 'create' || request.resource.data.get('mapAddress', null) != null) &&
+        request.resource.data.customerId is string &&
         exists(/databases/$(database)/documents/customers/$(request.resource.data.customerId)) &&
         (resource == null || resource.data.customerId == request.resource.data.customerId) &&
         request.resource.data.street is string && request.resource.data.city is string &&

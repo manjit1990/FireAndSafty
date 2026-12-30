@@ -167,9 +167,10 @@
     function search(hint){
       return `<label class="search">${icon("search")}<input aria-label="${hint}" type="search" placeholder="${hint}" value="${clean(state.query)}"></label>`;
     }
+    const orderAddress=o=>'<small class="order-address">'+clean(o.address||"Address not provided")+'</small>';
     function orderTable(orders,empty){
       return table(["Work order","Service","Schedule","Technician","Status",""],orders.map(o=>`<tr>
-        <td><button class="text" ${action("order",o.key)}>${clean(o.buildingName||o.key)}</button><small>${clean(o.key)}</small></td>
+        <td><button class="text" ${action("order",o.key)}>${clean(o.buildingName||o.key)}</button>${orderAddress(o)}<small>${clean(o.key)}</small></td>
         <td>${cell(label(o.type),label(o.priority)+" priority")}</td><td>${when(o)}</td>
         <td>${clean(crew(o).map(t=>t.name).join(", ")||o.technicianName||"—")}</td>
         <td>${badge(o.status)}${overdue(o)?badge("OVERDUE"):""}</td><td>${assignButton(o)}${small("order","Open work order","right",o.key)}</td></tr>`),empty);
@@ -201,11 +202,11 @@
           <span>${n===0?"Today":date(key,{weekday:"short"})}</span><b>${date(key,{day:"numeric"})}</b><small>${total} visit${total===1?"":"s"}</small></button>`;
       }).join("")}</div>`;
       const schedule=card("Service schedule",calendar+`<div class="agenda">${upcoming.length?upcoming.map(o=>`<button class="visit" ${action("order",o.key)}>
-        <time>${clean(o.scheduledAt.slice(11,16))}</time><span>${cell(o.buildingName,[label(o.type),o.technicianName].filter(Boolean).join(" · "))}</span>
+        <time>${clean(o.scheduledAt.slice(11,16))}</time><span>${cell(o.buildingName,[label(o.type),o.technicianName].filter(Boolean).join(" · "))}${orderAddress(o)}</span>
         ${badge(status(o))}${icon("right")}</button>`).join(""):`<div class="empty">${icon("calendar")}<strong>No visits scheduled for ${date(dateKey(state.day),{month:"short",day:"numeric"})}</strong>${button("orders-filter","View unassigned orders","","new","text")}</div>`}</div>`,
         `<div class="actions">${small("day","Previous week","left",state.day-7)}${button("day",date(dateKey(state.day),{month:"long",year:"numeric"}),"",0,"text")}${small("day","Next week","right",state.day+7)}</div>`);
       const attention=card("Needs attention",queue.length?queue.slice(0,5).map(o=>`<button class="issue" ${action("order",o.key)}>
-        <span class="dot ${overdue(o)?"red":"amber"}"></span><span>${cell(o.buildingName,label(status(o)==="NEW"?"Unassigned":status(o))+" · "+label(o.priority)+" priority")}</span>${icon("right")}</button>`).join(""):'<div class="empty">All caught up</div>',`<div class="actions">${queue.length>5?button("orders-filter","View all","right","attention","text"):""}<span class="count">${queue.length}</span></div>`);
+        <span class="dot ${overdue(o)?"red":"amber"}"></span><span>${cell(o.buildingName,label(status(o)==="NEW"?"Unassigned":status(o))+" · "+label(o.priority)+" priority")}${orderAddress(o)}</span>${icon("right")}</button>`).join(""):'<div class="empty">All caught up</div>',`<div class="actions">${queue.length>5?button("orders-filter","View all","right","attention","text"):""}<span class="count">${queue.length}</span></div>`);
       return titleBar("Dashboard",date(dateKey(),{weekday:"long",month:"long",day:"numeric",year:"numeric"}),newOrder())+overview+
         `<div class="dashboard-grid">${schedule}${attention}</div>`+
         card("Work orders",orderTable([...queue,...assigned.filter(o=>!queue.includes(o))].slice(0,6),"No active work orders"),button("nav","View all","right","orders","text"));

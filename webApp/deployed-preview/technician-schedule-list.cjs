@@ -1,11 +1,11 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict'),path=require('path');
 const {JSDOM}=require('../../.firebase-preview-tools/test/node_modules/jsdom');const dist=path.join(__dirname,'../dist'),s=fs.readFileSync(path.join(dist,'webApp.js'),'utf8');
-const i=s.indexOf('function Mnr(r,viewState){var n=function'),j=s.indexOf('function Anr(r,n,viewState)',i);
+const i=s.indexOf('var fsBottomNavGates=new WeakMap();function Mnr(r,viewState)'),j=s.indexOf('function Anr(r,n,viewState)',i);
 const p=s.indexOf('function vtr(r,n,t,viewState){return function'),q=s.indexOf('function ftr(',p);assert(i>0&&j>i&&p>0&&q>p);
-const events=[],ctx=vm.createContext({unr:(state,s)=>{state.value=s;events.push('view:'+s)},enr:(state,s)=>state.value=s,ir:{}});
+let now=0,selected=0;const events=[],ctx=vm.createContext({performance:{now:()=>now},document:{visibilityState:'visible'},setTimeout,clearTimeout,unr:(state,s)=>{state.value=s;events.push('view:'+s)},enr:(state,s)=>state.value=s,ir:{}});
 vm.runInContext(s.slice(i,j)+s.slice(p,q),ctx);
-const model={qup:i=>events.push('tab:'+i),ftk:x=>events.push('date:'+x)},state={value:2},filter={value:3};
-ctx.Mnr(model,state)(1);assert.equal(state.value,0);assert.deepEqual(events,['view:0','tab:1']);state.value=2;ctx.Mnr(model,state)(0);assert.equal(state.value,2);
+const model={ftf_1:{y:()=>selected},qup:i=>{selected=i;events.push('tab:'+i)},ftk:x=>events.push('date:'+x)},state={value:2},filter={value:3};
+ctx.Mnr(model,state)(1);assert.equal(state.value,0);assert.deepEqual(events,['view:0','tab:1']);state.value=2;now=300;ctx.Mnr(model,state)(0);assert.equal(state.value,2);
 ctx.vtr({_v:model},'today',filter,state)();assert.equal(state.value,0);assert.equal(filter.value,0);
 assert(s.includes('var Mn=ga(0);Pn.j31(Mn);In=Mn'));assert(s.includes('var Ve=qe.xub_1;'));assert(!s.includes('Nrr("All Tasks"'));assert(!s.includes('Nrr("Live"'));assert(!s.includes('Nrr("Upcoming"'));assert(!s.includes('Nrr("Completed"'));assert(s.includes('["Day","List","Map"]'));
 const html=fs.readFileSync(path.join(dist,'index.html'),'utf8');const dom=new JSDOM(html,{url:'https://isolated.invalid',runScripts:'outside-only'}),w=dom.window,d=w.document,admin=d.querySelector('#admin-portal'),meta=d.querySelector('meta[name="theme-color"]');

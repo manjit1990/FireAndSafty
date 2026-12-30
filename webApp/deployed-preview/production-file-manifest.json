@@ -7,7 +7,7 @@
   "bccfa839aa4b38489c76.wasm": "09ee5d3dcae24a6c90a811999dcc1287e8a669e2deed14e23c7ebd2068e8f73d",
   "composeResources/firesafetyservicemanagement.shared.generated.resources/drawable/app_logo.png": "a6dccf50236169078acb6898abad71e12fa7df10967d341850d193bc9c124af9",
   "composeResources/firesafetyservicemanagement.shared.generated.resources/drawable/compose-multiplatform.xml": "94da6b222caf7121d8d94f6a9ac926a18ae2afae85322649514f73b54493a936",
-  "index.html": "d75d7f5aee37d0d1495af12b57e37f2d462b2d4746fab09e1ec730812f2fe29d",
+  "index.html": "908e01ed7001838250f63e13882998c07c0d2f5d2102d498b2f7334a0eccfa5e",
   "ios-keyboard-compat.js": "91198500abc8f01989f8995cd196c1eee4bd022583cd7c7b40b5f75e592b9b3d",
   "js-reexport-symbols.mjs": "b9b1f55b220a58bae338dc1bea09e0f6f5c8d21613add534ba2c12b151a70675",
   "leaflet/LICENSE": "53e8dc25862014e4324741ca18fbe3611e11d42ef69f59f86ea8c5389647d4cb",
@@ -33,6 +33,7 @@
   "skikod8.mjs": "860af5fa8da65508ca07ff4bc37ccbc8b800d99555b0cff8a167e131cd4cf796",
   "sql-wasm.wasm": "083460b3e9d428ebbbbaa03918ba55da33d810e0fb3470d4b5d8677b462b2c2b",
   "technician-current-location.js": "393b20eac04ee189d45766c16c21ab47ba826f1e375419e1fbdf5791854b1c60",
-  "webApp.js": "0043bb4fd7bda278584a37f864ccc6f540abcbda5bdbb86e0dc54de102791e44",
+  "technician-up-next.js": "c79959e46b673e1c895b5c9f6cbffd3a75ec188e7870217abe70b2a8af6c5b35",
+  "webApp.js": "cb4ba2b5bf166dc0e3f15ed7f65521675f2848b14cb125b3e8ff922e058d1063",
   "webApp.js.LICENSE.txt": "9221097577093194ae10dd9ced8e019acb9cbd9a16e4b44eaea4105b41f52d34"
 }

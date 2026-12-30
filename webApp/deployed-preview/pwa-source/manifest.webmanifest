@@ -1,13 +1,13 @@
 {
   "id": "/",
-  "name": "FireSafety Service Management",
-  "short_name": "FireSafety",
+  "name": "TORBRAM",
+  "short_name": "TORBRAM",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f8f9fb",
   "theme_color": "#f8f9fb",
-  "description": "Fire inspection and service management web app",
+  "description": "TORBRAM Fire Protection Services \u2014 inspection and service management.",
   "icons": [
     {
       "src": "/pwa-icons/app-192.png",

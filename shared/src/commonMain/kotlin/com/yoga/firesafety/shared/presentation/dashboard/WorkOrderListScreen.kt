@@ -31,6 +31,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.learningapp.firesafetyservicemanagement.getPlatform
 import com.yoga.firesafety.shared.domain.model.WorkOrder
 import com.yoga.firesafety.shared.presentation.MainViewModel
 import com.yoga.firesafety.shared.presentation.AuthState
@@ -604,8 +605,10 @@ fun DayViewTimeline(
     val totalCount = workOrders.size
     val hourHeight = 80.dp
 
+    val use24HourClock = getPlatform().name.startsWith("Web")
     val hours = (0..23).map { h ->
         when {
+            use24HourClock -> "${h.toString().padStart(2, '0')}:00"
             h == 0 -> "12 AM"
             h < 12 -> "$h AM"
             h == 12 -> "12 PM"
@@ -798,6 +801,9 @@ private fun formatTimelineClock(dateTime: String?): String? {
     val minuteOfDay = parseTimelineMinute(dateTime) ?: return null
     val hour = minuteOfDay / 60
     val minute = minuteOfDay % 60
+    if (getPlatform().name.startsWith("Web")) {
+        return "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
+    }
     val displayHour = when {
         hour == 0 -> 12
         hour > 12 -> hour - 12

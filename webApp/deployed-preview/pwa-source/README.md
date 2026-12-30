@@ -1,0 +1,6 @@
+# Verified PWA preview source (30 December 2026)
+These are the exact install metadata, service-worker source, icons, preview hosting configuration, and current static admin HTML/JS/CSS used by the PWA preview. They do not include credentials, customer records, or Firebase database exports. Android and iOS native projects are unchanged.
+
+Reproduce from the verified iOS demo distribution: apply enable-pwa.py to a copied dist, then ../new-order-map-confirmation.py to that prepared PWA dist. The final HTML and standalone portal files are also recorded here under current-admin-assets. The overlay fails for unrelated versions. Compare hashes in ../map-confirmed-manifest.json. Keep any deployed web assets not included in the snapshot. A full Gradle build from repository main is NOT an exact reconstruction of the newer deployed Compose bundle because its original source has not been synchronized. Do not overwrite the production hosting URL from the older build.
+
+Existing PWA test URL: https://firesafety-1ab17--pwa-demo-xd4ei1qq.web.app. Same-origin updates preserve install and don't cache client data. Hosting preview uses the existing backend; production release requires real device testing and an explicit deployment decision.

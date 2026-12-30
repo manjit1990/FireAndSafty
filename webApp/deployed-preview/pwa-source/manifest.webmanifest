@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "FireSafety Service Management",
+  "short_name": "FireSafety",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1e36",
+  "theme_color": "#0b1e36",
+  "description": "Fire inspection and service management web app",
+  "icons": [
+    {
+      "src": "/pwa-icons/app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-icons/app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

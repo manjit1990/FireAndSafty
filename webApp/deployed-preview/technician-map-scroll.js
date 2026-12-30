@@ -4,14 +4,18 @@ window.enableTechnicianHomeScroll = function(map) {
   if(!mapElement||typeof frame?.scrollHome!=='function')return;
   const host=window.parent, raf=host.requestAnimationFrame.bind(host), caf=host.cancelAnimationFrame.bind(host);
   const now=()=>host.performance.now();
-  const scroll=dy=>Number.isFinite(dy)&&dy!==0?frame.scrollHome(dy):0;
+  const scroll=dy=>{
+    if(disposed||!frame.isConnected||typeof frame.scrollHome!=='function'||!Number.isFinite(dy)||dy===0)return 0;
+    try {const used=frame.scrollHome(dy);return Number.isFinite(used)?used:0}
+    catch(error){stop();console.warn('Home scroll interrupted',error?.name);return 0}
+  };
   const prevent=e=>{if(e.cancelable)e.preventDefault()};
   const reduced=()=>host.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let gesture=null,pending=0,animation=0,velocity=0,lastFrame=0,inertia=false,disposed=false;
   function stop(){if(animation)caf(animation);animation=0;pending=0;velocity=0;inertia=false;lastFrame=0;}
-  function schedule(){if(!animation&&!disposed)animation=raf(tick)}
+  function schedule(){if(!animation&&!disposed&&frame.isConnected)animation=raf(tick)}
   function tick(timestamp){
-    animation=0;if(disposed)return;
+    animation=0;if(disposed||!frame.isConnected||typeof frame.scrollHome!=='function'){stop();return;}
     let delta=pending;pending=0;
     if(inertia){const elapsed=lastFrame?Math.min(32,Math.max(1,timestamp-lastFrame)):16;velocity*=Math.exp(-elapsed/180);delta+=velocity*elapsed;}
     lastFrame=timestamp;
@@ -50,7 +54,7 @@ window.enableTechnicianHomeScroll = function(map) {
     if(now()-g.lastTime<90&&!reduced()&&Math.abs(g.velocity)>0.08){velocity=g.velocity;inertia=true;lastFrame=0;schedule()}
     else {inertia=false;velocity=0;if(pending)schedule()}
   }
-  function touchCancel(){gesture=null;flush();stop()}
+  function touchCancel(){gesture=null;stop()}
   // Mouse drag still pans; touch pinch zoom uses the independent Leaflet touchZoom handler.
   const pointerDown=e=>{stop();if(e.pointerType==='mouse')map.dragging?.enable();else if(e.pointerType==='touch')map.dragging?.disable()};
   function wheel(e){
@@ -64,5 +68,7 @@ window.enableTechnicianHomeScroll = function(map) {
   for(const [name,fn,opts] of events)document.addEventListener(name,fn,opts);
   for(const name of ['pointerdown','touchstart','wheel'])host.document.addEventListener(name,hostInteraction,{capture:true,passive:true});
   host.document.addEventListener('visibilitychange',hostInteraction);
-  map.on('unload',()=>{disposed=true;for(const [name,fn,opts] of events)document.removeEventListener(name,fn,opts);for(const name of ['pointerdown','touchstart','wheel'])host.document.removeEventListener(name,hostInteraction,true);host.document.removeEventListener('visibilitychange',hostInteraction);stop();gesture=null});
+  host.addEventListener('pagehide',hostInteraction);
+  host.addEventListener('blur',hostInteraction);
+  map.on('unload',()=>{disposed=true;for(const [name,fn,opts] of events)document.removeEventListener(name,fn,opts);for(const name of ['pointerdown','touchstart','wheel'])host.document.removeEventListener(name,hostInteraction,true);host.document.removeEventListener('visibilitychange',hostInteraction);host.removeEventListener('pagehide',hostInteraction);host.removeEventListener('blur',hostInteraction);stop();gesture=null});
 };

@@ -115,6 +115,13 @@
   & td {border-top:1px solid var(--line);max-width:310px;overflow-wrap:anywhere}
   & td small {font-size:12px}
   & .order-address {display:block;white-space:normal;overflow-wrap:anywhere;max-width:38ch;line-height:1.4;color:var(--muted);margin:3px 0}
+  & button.order-address {color:var(--link);font-size:13px;font-weight:550;text-decoration:underline;text-underline-offset:2px;min-height:30px;cursor:pointer}
+  & .visit-row,.issue-row {border-bottom:1px solid var(--line);padding-bottom:8px}
+  & .visit-row:last-child,.issue-row:last-child {border-bottom:0}
+  & .visit-row>.visit,.issue-row>.issue {border-bottom:0;padding-bottom:4px}
+  & .visit-row>.order-address,.issue-row>.order-address {margin:0 20px;max-width:calc(100% - 40px)}
+  & .order-site-map {height:min(54vh,440px);min-height:240px;width:100%;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#e5e3df}
+  & .map-address-label {overflow-wrap:anywhere;margin:6px 0 14px}
   & td:last-child {text-align:right}
   & tbody tr:hover {background:var(--hover)}
   & .badge {display:inline-flex;align-items:center;gap:6px;border-radius:18px;font-weight:600;font-size:12px;white-space:nowrap;padding:4px 10px;color:var(--link);background:var(--shade)}

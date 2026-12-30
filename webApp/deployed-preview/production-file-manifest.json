@@ -7,7 +7,7 @@
   "bccfa839aa4b38489c76.wasm": "09ee5d3dcae24a6c90a811999dcc1287e8a669e2deed14e23c7ebd2068e8f73d",
   "composeResources/firesafetyservicemanagement.shared.generated.resources/drawable/app_logo.png": "a6dccf50236169078acb6898abad71e12fa7df10967d341850d193bc9c124af9",
   "composeResources/firesafetyservicemanagement.shared.generated.resources/drawable/compose-multiplatform.xml": "94da6b222caf7121d8d94f6a9ac926a18ae2afae85322649514f73b54493a936",
-  "index.html": "361dbf6dd3571d945b2258f9052f4101908cb772c13a77b033fe81e4a1437c0b",
+  "index.html": "5f5493574f6b1f1d05693ba6c9084c98354fad2d3af897be221504de506342b2",
   "ios-keyboard-compat.js": "91198500abc8f01989f8995cd196c1eee4bd022583cd7c7b40b5f75e592b9b3d",
   "js-reexport-symbols.mjs": "b9b1f55b220a58bae338dc1bea09e0f6f5c8d21613add534ba2c12b151a70675",
   "leaflet/LICENSE": "53e8dc25862014e4324741ca18fbe3611e11d42ef69f59f86ea8c5389647d4cb",
@@ -36,6 +36,6 @@
   "technician-current-location.js": "393b20eac04ee189d45766c16c21ab47ba826f1e375419e1fbdf5791854b1c60",
   "technician-map-scroll.js": "344fb259a0637302d433ecebfdf4e7e14647f5e46aa9b11452f12815992a28bf",
   "technician-up-next.js": "7752cda16f3a288c18df5c29cb8fcda0837a50aaee1106f60eaced3c31531918",
-  "webApp.js": "da4b9027aafeee78f4cde6039953cbf88d5d3530733d568f2259099da8f069fc",
+  "webApp.js": "84618a6cb993fe4f7d6bdcc9fef7197253d5b95327193577559ceab20a395e8a",
   "webApp.js.LICENSE.txt": "9221097577093194ae10dd9ced8e019acb9cbd9a16e4b44eaea4105b41f52d34"
 }

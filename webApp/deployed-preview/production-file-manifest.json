@@ -7,7 +7,7 @@
   "bccfa839aa4b38489c76.wasm": "09ee5d3dcae24a6c90a811999dcc1287e8a669e2deed14e23c7ebd2068e8f73d",
   "composeResources/firesafetyservicemanagement.shared.generated.resources/drawable/app_logo.png": "a6dccf50236169078acb6898abad71e12fa7df10967d341850d193bc9c124af9",
   "composeResources/firesafetyservicemanagement.shared.generated.resources/drawable/compose-multiplatform.xml": "94da6b222caf7121d8d94f6a9ac926a18ae2afae85322649514f73b54493a936",
-  "index.html": "8b9d9740abce90286add2f09e4b00860f1abad2527918f7522c10b32ff6d2e71",
+  "index.html": "361dbf6dd3571d945b2258f9052f4101908cb772c13a77b033fe81e4a1437c0b",
   "ios-keyboard-compat.js": "91198500abc8f01989f8995cd196c1eee4bd022583cd7c7b40b5f75e592b9b3d",
   "js-reexport-symbols.mjs": "b9b1f55b220a58bae338dc1bea09e0f6f5c8d21613add534ba2c12b151a70675",
   "leaflet/LICENSE": "53e8dc25862014e4324741ca18fbe3611e11d42ef69f59f86ea8c5389647d4cb",
@@ -18,7 +18,7 @@
   "leaflet/images/marker-shadow.png": "264f5c640339f042dd729062cfc04c17f8ea0f29882b538e3848ed8f10edb4da",
   "leaflet/leaflet.css": "a7837102824184820dfa198d1ebcd109ff6d0ff9a2672a074b9a1b4d147d04c6",
   "leaflet/leaflet.js": "db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a",
-  "manifest.webmanifest": "b601fb9ca3997ac512fcac826f986d28de560ffad03531454f542817b30f4859",
+  "manifest.webmanifest": "77dddfbd01b8eec27c70a1adbbf9fda2cd734caa23ae6e3c2fad33e18684fd00",
   "portal-store.js": "ffb9056181ffbdb01e3408e1236017fe640d88aab518745dccf831921d72e21e",
   "portal.css": "c07fa8b4f55801a691be4148ee210b4c26d32321b1825c8c9017f99618edc430",
   "portal.js": "37a93fd04085232582935d657e369d37454c2c0606fb94fe6479a061752237e0",
@@ -26,6 +26,7 @@
   "pwa-icons/app-192.png": "906333045662cbb7c4ed58d3b092d75674f56fe16bf2d145d2495e6072eaba5d",
   "pwa-icons/app-512.png": "507ac377366f136ffdd0d45f043b19118bae6640a79621e0e49d125828977a54",
   "pwa-register.js": "898714fb16e911c3caf931cce2f77982212ee4cf6d347e99ce56f504a93b88d9",
+  "pwa-status-theme.js": "93e532bc9a4bba55f8dec859b31e7157b7def9c137abec5f05ffc9418aa54645",
   "pwa-sw.js": "3347c26b8eef46e9d7346188bcec17dad4e5ce27ef20c6ec108d9b0e4b768835",
   "shift-map.js": "181f482fee9a2dcf259b4744f55ee73aa2d2f9a3e722ebafa03b1a203cd5d495",
   "skiko.mjs": "8d79d5a50d493d32835cce9b62af8ab4ab389d1b473cfe10d7e559d29356e86b",
@@ -35,6 +36,6 @@
   "technician-current-location.js": "393b20eac04ee189d45766c16c21ab47ba826f1e375419e1fbdf5791854b1c60",
   "technician-map-scroll.js": "344fb259a0637302d433ecebfdf4e7e14647f5e46aa9b11452f12815992a28bf",
   "technician-up-next.js": "7752cda16f3a288c18df5c29cb8fcda0837a50aaee1106f60eaced3c31531918",
-  "webApp.js": "bd57abfda8bc00b4031238c5a7294f9584d663b4f0f1ca21aa7357e7e666da91",
+  "webApp.js": "da4b9027aafeee78f4cde6039953cbf88d5d3530733d568f2259099da8f069fc",
   "webApp.js.LICENSE.txt": "9221097577093194ae10dd9ced8e019acb9cbd9a16e4b44eaea4105b41f52d34"
 }

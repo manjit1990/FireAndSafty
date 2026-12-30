@@ -1,0 +1,14 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict'),path=require('path');
+const {JSDOM}=require('../../.firebase-preview-tools/test/node_modules/jsdom');const dist=path.join(__dirname,'../dist'),s=fs.readFileSync(path.join(dist,'webApp.js'),'utf8');
+const i=s.indexOf('function Mnr(r,viewState){var n=function'),j=s.indexOf('function Anr(r,n,viewState)',i);
+const p=s.indexOf('function vtr(r,n,t,viewState){return function'),q=s.indexOf('function ftr(',p);assert(i>0&&j>i&&p>0&&q>p);
+const events=[],ctx=vm.createContext({unr:(state,s)=>{state.value=s;events.push('view:'+s)},enr:(state,s)=>state.value=s,ir:{}});
+vm.runInContext(s.slice(i,j)+s.slice(p,q),ctx);
+const model={qup:i=>events.push('tab:'+i),ftk:x=>events.push('date:'+x)},state={value:2},filter={value:3};
+ctx.Mnr(model,state)(1);assert.equal(state.value,1);assert.deepEqual(events,['view:1','tab:1']);state.value=2;ctx.Mnr(model,state)(0);assert.equal(state.value,2);
+ctx.vtr({_v:model},'today',filter,state)();assert.equal(state.value,1);assert.equal(filter.value,0);
+assert(s.includes('var Mn=ga(1);Pn.j31(Mn);In=Mn'));assert(s.includes('var Ve=qe.xub_1;'));assert(!s.includes('Nrr("All Tasks"'));assert(!s.includes('Nrr("Live"'));assert(!s.includes('Nrr("Upcoming"'));assert(!s.includes('Nrr("Completed"'));assert(s.includes('["Day","List","Map"]'));
+const html=fs.readFileSync(path.join(dist,'index.html'),'utf8');const dom=new JSDOM(html,{url:'https://isolated.invalid',runScripts:'outside-only'}),w=dom.window,d=w.document,admin=d.querySelector('#admin-portal'),meta=d.querySelector('meta[name="theme-color"]');
+let dark=false,change;w.matchMedia=()=>({get matches(){return dark},addEventListener(type,fn){change=fn}});
+w.eval(fs.readFileSync(path.join(dist,'pwa-status-theme.js'),'utf8'));assert.equal(meta.content,'#f8f9fb');dark=true;change();assert.equal(meta.content,'#0a0f1d');admin.hidden=false;admin.dataset.theme='light';
+setTimeout(()=>{assert.equal(meta.content,'#f4f6fa');admin.dataset.theme='dark';setTimeout(()=>{assert.equal(meta.content,'#0b1320');assert.equal(d.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').content,'default');const manifest=JSON.parse(fs.readFileSync(path.join(dist,'manifest.webmanifest')));assert.equal(manifest.theme_color,'#f8f9fb');assert.equal(manifest.background_color,'#f8f9fb');assert.equal(manifest.start_url,'/');dom.window.close();console.log('PASS Schedule defaults/resets to List; all statuses retained, filter chips removed; light/dark web theme metadata and unchanged PWA identity');},20)},20);

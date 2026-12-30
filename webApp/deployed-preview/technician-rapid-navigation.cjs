@@ -2,7 +2,7 @@ const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('ass
 const s=fs.readFileSync(path.join(__dirname,'../dist/webApp.js'),'utf8');
 const i=s.indexOf('var fsBottomNavGates=new WeakMap();function Mnr(r,viewState)'),j=s.indexOf('function Anr(r,n,viewState)',i);
 let now=0,seq=0,queue=new Map(),selected=0,commit=[],scheduleResets=[];
-const ctx=vm.createContext({WeakMap,Number,Math,Infinity,performance:{now:()=>now},document:{visibilityState:'visible'},setTimeout:(fn,ms)=>{queue.set(++seq,{fn,at:now+ms});return seq},clearTimeout:id=>queue.delete(id),unr:(state,n)=>scheduleResets.push([state,n]),ir:{}});
+const ctx=vm.createContext({window:{},WeakMap,Number,Math,Infinity,performance:{now:()=>now},document:{visibilityState:'visible'},setTimeout:(fn,ms)=>{queue.set(++seq,{fn,at:now+ms});return seq},clearTimeout:id=>queue.delete(id),unr:(state,n)=>scheduleResets.push([state,n]),ir:{}});
 vm.runInContext(s.slice(i,j),ctx);
 const vmState={ftf_1:{y:()=>selected},qup:tab=>{selected=tab;commit.push([tab,now])}};
 const tap=ctx.Mnr(vmState,'view');

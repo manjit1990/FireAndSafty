@@ -1,0 +1,10 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict'),path=require('path'),{JSDOM}=require('../../.firebase-preview-tools/test/node_modules/jsdom');
+const dist=path.join(__dirname,'../dist'),script=fs.readFileSync(path.join(dist,'web-freeze-diagnostics.js'),'utf8'),s=fs.readFileSync(path.join(dist,'webApp.js'),'utf8');
+function create(url){const dom=new JSDOM('<body></body>',{url,runScripts:'outside-only'});dom.window.eval(script);return dom}
+const normal=create('https://isolated.invalid/');assert(!normal.window.fsDiag);assert.equal(normal.window.document.querySelectorAll('pre').length,0);normal.window.close();
+const diagnostic=create('https://isolated.invalid/?fsdiag=1');assert.equal(diagnostic.window.fsDiag.mapDisabled,false);assert(diagnostic.window.document.querySelector('pre').textContent.includes('FS-D1 | MAP ON'));diagnostic.window.close();
+const isolated=create('https://isolated.invalid/?fsdiag=1&nomap=1');assert.equal(isolated.window.fsDiag.mapDisabled,true);
+const a=s.indexOf('function jlr(){this.kuz_1=null;this.luz_1=null}'),b=s.indexOf('function Clr(r)',a);
+let created=0;const ctx=vm.createContext({Z:x=>x.prototype,window:{fsDiag:isolated.window.fsDiag},document:{createElement(){created++;return {}}},ir:{}});vm.runInContext(s.slice(a,b),ctx);const host=new ctx.jlr();host.muz();assert.equal(created,0);assert.equal(host.kuz_1,null);
+isolated.window.fsDiag.note('navRequest',1);isolated.window.fsDiag.note('selected',1);isolated.window.fsDiag.note('renderStart');isolated.window.fsDiag.note('renderEnd');isolated.window.dispatchEvent(new isolated.window.ErrorEvent('error',{message:"WebGL context lost"}));
+setTimeout(()=>{let t=isolated.window.document.querySelector('pre').textContent;assert(t.includes('MAP OFF'));assert(t.includes('TAB Schedule / Schedule'));assert(t.includes('DRAW 1/1'));assert(t.includes('FAULT GRAPHICS'));assert.equal(isolated.window.localStorage.length,0);isolated.window.close();console.log('PASS normal mode unchanged; diagnostic counters, fault classification, map-isolation, no storage or writes')},400);

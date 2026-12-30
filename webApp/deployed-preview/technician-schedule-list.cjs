@@ -2,7 +2,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert/strict'),path=req
 const {JSDOM}=require('../../.firebase-preview-tools/test/node_modules/jsdom');const dist=path.join(__dirname,'../dist'),s=fs.readFileSync(path.join(dist,'webApp.js'),'utf8');
 const i=s.indexOf('var fsBottomNavGates=new WeakMap();function Mnr(r,viewState)'),j=s.indexOf('function Anr(r,n,viewState)',i);
 const p=s.indexOf('function vtr(r,n,t,viewState){return function'),q=s.indexOf('function ftr(',p);assert(i>0&&j>i&&p>0&&q>p);
-let now=0,selected=0;const events=[],ctx=vm.createContext({performance:{now:()=>now},document:{visibilityState:'visible'},setTimeout,clearTimeout,unr:(state,s)=>{state.value=s;events.push('view:'+s)},enr:(state,s)=>state.value=s,ir:{}});
+let now=0,selected=0;const events=[],ctx=vm.createContext({window:{},performance:{now:()=>now},document:{visibilityState:'visible'},setTimeout,clearTimeout,unr:(state,s)=>{state.value=s;events.push('view:'+s)},enr:(state,s)=>state.value=s,ir:{}});
 vm.runInContext(s.slice(i,j)+s.slice(p,q),ctx);
 const model={ftf_1:{y:()=>selected},qup:i=>{selected=i;events.push('tab:'+i)},ftk:x=>events.push('date:'+x)},state={value:2},filter={value:3};
 ctx.Mnr(model,state)(1);assert.equal(state.value,0);assert.deepEqual(events,['view:0','tab:1']);state.value=2;now=300;ctx.Mnr(model,state)(0);assert.equal(state.value,2);

@@ -1,0 +1,11 @@
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
+const s=fs.readFileSync('dist/webApp.js','utf8');const a=s.indexOf('function fsVisitDirectionsUrl('),b=s.indexOf('function F6(',a);
+assert(a>=0&&b>a);
+let opened=[];const ctx=vm.createContext({ir:undefined,window:{open:(...args)=>opened.push(args)}});
+vm.runInContext(s.slice(a,b),ctx);
+assert.equal(ctx.fsVisitDirectionsUrl({ps6_1:43.65,qs6_1:-79.38,rs5_1:'Toronto'}),'https://www.google.com/maps/dir/?api=1&destination=43.65%2C-79.38&travelmode=driving');
+assert.equal(ctx.fsVisitDirectionsUrl({ps6_1:0,qs6_1:0,rs5_1:'100 Queen St W\nToronto, ON'}),'https://www.google.com/maps/dir/?api=1&destination=100%20Queen%20St%20W%20Toronto%2C%20ON&travelmode=driving');
+assert.equal(ctx.fsVisitDirectionsUrl({ps6_1:null,qs6_1:null,rs5_1:'  '}),null);
+ctx.N6({ps6_1:43.65,qs6_1:-79.38},{b5j:u=>opened.push(u)})();assert.equal(opened[0],'https://www.google.com/maps/dir/?api=1&destination=43.65%2C-79.38&travelmode=driving');
+ctx.N6({rs5_1:''},{b5j:()=>assert.fail('missing destination')})();assert.equal(opened.length,1);
+console.log('PASS: exact-coordinate Google Maps Directions, encoded address fallback, missing destination guard.');

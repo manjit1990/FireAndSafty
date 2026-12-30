@@ -1,6 +1,6 @@
-const {JSDOM}=require('jsdom');
+const {JSDOM}=require('../../.firebase-preview-tools/test/node_modules/jsdom');
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const dir=path.resolve(process.argv[2]||'dist');
+const dir=path.resolve(__dirname,'../dist');
 const read=f=>fs.readFileSync(path.join(dir,f),'utf8');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
@@ -34,6 +34,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const mapHtml=ctx.Clr(toKotlin([dto,{...dto,ps5_1:'missing',ps6_1:null,qs6_1:null}]));
  const mapDoc=new JSDOM(mapHtml,{url:'https://isolated.invalid/',runScripts:'outside-only'});const mw=mapDoc.window;let pins=[],zoom,center,popup,selected;
  const map={setView(c,z){center=Array.from(c);zoom=z;return this},invalidateSize(){},fitBounds(){}};mw.L={icon:options=>{assert.match(options.iconUrl,/leaflet\/images\/marker-icon.png$/);return options},map:()=>map,tileLayer:()=>({addTo(){}}),featureGroup:()=>({addTo(){return this},getBounds(){return{pad(){}}}}),marker:(coords,opts)=>{assert(opts.icon.iconUrl);pins.push(Array.from(coords));return {addTo(){return this},bindPopup(node){popup=node.textContent},on(e,cb){selected=cb}}}};
+ mw.addTechnicianCurrentLocation=m=>assert.equal(m,map);
  Object.defineProperty(mw,'frameElement',{value:{selectPin:id=>{assert.equal(id,'WO-test')}}});const scripts=[...mapDoc.window.document.querySelectorAll('script')];mw.eval(scripts.find(x=>!x.src).textContent);
  assert.deepEqual(pins,[[43.65123,-79.38123]]);assert.deepEqual(center,[43.65123,-79.38123]);assert.equal(zoom,16);assert.match(popup,/100 Test Street, Toronto, ON/);selected();console.log('PASS deployed technician map renderer: exact coordinate marker, correct address popup, zoom 16, missing pin excluded');
  w.TorbramPortal.unmount();dom.window.close();mapDoc.window.close();

@@ -114,6 +114,7 @@
   & th, & td {padding:13px 18px;vertical-align:middle}
   & td {border-top:1px solid var(--line);max-width:310px;overflow-wrap:anywhere}
   & td small {font-size:12px}
+  & .order-address {display:block;white-space:normal;overflow-wrap:anywhere;max-width:38ch;line-height:1.4;color:var(--muted);margin:3px 0}
   & td:last-child {text-align:right}
   & tbody tr:hover {background:var(--hover)}
   & .badge {display:inline-flex;align-items:center;gap:6px;border-radius:18px;font-weight:600;font-size:12px;white-space:nowrap;padding:4px 10px;color:var(--link);background:var(--shade)}

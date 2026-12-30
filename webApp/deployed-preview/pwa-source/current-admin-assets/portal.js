@@ -167,7 +167,7 @@
     function search(hint){
       return `<label class="search">${icon("search")}<input aria-label="${hint}" type="search" placeholder="${hint}" value="${clean(state.query)}"></label>`;
     }
-    const orderAddress=o=>'<small class="order-address">'+clean(o.address||"Address not provided")+'</small>';
+    const orderAddress=o=>o.address?'<button type="button" class="text order-address" '+action("order-map",o.key)+' aria-label="Show site location on map: '+clean(o.address)+'">'+clean(o.address)+'</button>':'<small class="order-address">Address not provided</small>';
     function orderTable(orders,empty){
       return table(["Work order","Service","Schedule","Technician","Status",""],orders.map(o=>`<tr>
         <td><button class="text" ${action("order",o.key)}>${clean(o.buildingName||o.key)}</button>${orderAddress(o)}<small>${clean(o.key)}</small></td>
@@ -201,12 +201,12 @@
         return `<button class="${state.day===n?"selected":""}" ${action("day",n)}>
           <span>${n===0?"Today":date(key,{weekday:"short"})}</span><b>${date(key,{day:"numeric"})}</b><small>${total} visit${total===1?"":"s"}</small></button>`;
       }).join("")}</div>`;
-      const schedule=card("Service schedule",calendar+`<div class="agenda">${upcoming.length?upcoming.map(o=>`<button class="visit" ${action("order",o.key)}>
-        <time>${clean(o.scheduledAt.slice(11,16))}</time><span>${cell(o.buildingName,[label(o.type),o.technicianName].filter(Boolean).join(" · "))}${orderAddress(o)}</span>
-        ${badge(status(o))}${icon("right")}</button>`).join(""):`<div class="empty">${icon("calendar")}<strong>No visits scheduled for ${date(dateKey(state.day),{month:"short",day:"numeric"})}</strong>${button("orders-filter","View unassigned orders","","new","text")}</div>`}</div>`,
+      const schedule=card("Service schedule",calendar+`<div class="agenda">${upcoming.length?upcoming.map(o=>`<div class="visit-row"><button class="visit" ${action("order",o.key)}>
+        <time>${clean(o.scheduledAt.slice(11,16))}</time><span>${cell(o.buildingName,[label(o.type),o.technicianName].filter(Boolean).join(" · "))}</span>
+        ${badge(status(o))}${icon("right")}</button>${orderAddress(o)}</div>`).join(""):`<div class="empty">${icon("calendar")}<strong>No visits scheduled for ${date(dateKey(state.day),{month:"short",day:"numeric"})}</strong>${button("orders-filter","View unassigned orders","","new","text")}</div>`}</div>`,
         `<div class="actions">${small("day","Previous week","left",state.day-7)}${button("day",date(dateKey(state.day),{month:"long",year:"numeric"}),"",0,"text")}${small("day","Next week","right",state.day+7)}</div>`);
-      const attention=card("Needs attention",queue.length?queue.slice(0,5).map(o=>`<button class="issue" ${action("order",o.key)}>
-        <span class="dot ${overdue(o)?"red":"amber"}"></span><span>${cell(o.buildingName,label(status(o)==="NEW"?"Unassigned":status(o))+" · "+label(o.priority)+" priority")}${orderAddress(o)}</span>${icon("right")}</button>`).join(""):'<div class="empty">All caught up</div>',`<div class="actions">${queue.length>5?button("orders-filter","View all","right","attention","text"):""}<span class="count">${queue.length}</span></div>`);
+      const attention=card("Needs attention",queue.length?queue.slice(0,5).map(o=>`<div class="issue-row"><button class="issue" ${action("order",o.key)}>
+        <span class="dot ${overdue(o)?"red":"amber"}"></span><span>${cell(o.buildingName,label(status(o)==="NEW"?"Unassigned":status(o))+" · "+label(o.priority)+" priority")}</span>${icon("right")}</button>${orderAddress(o)}</div>`).join(""):'<div class="empty">All caught up</div>',`<div class="actions">${queue.length>5?button("orders-filter","View all","right","attention","text"):""}<span class="count">${queue.length}</span></div>`);
       return titleBar("Dashboard",date(dateKey(),{weekday:"long",month:"long",day:"numeric",year:"numeric"}),newOrder())+overview+
         `<div class="dashboard-grid">${schedule}${attention}</div>`+
         card("Work orders",orderTable([...queue,...assigned.filter(o=>!queue.includes(o))].slice(0,6),"No active work orders"),button("nav","View all","right","orders","text"));
@@ -357,7 +357,29 @@
         const field=$(".search input");field.focus({preventScroll:true});field.setSelectionRange(cursor,cursor);
       }
     }
+    let orderMap=null;
+    function clearOrderMap(){if(orderMap){orderMap.remove();orderMap=null;}}
+    function showOrderMap(o){
+      if(!o){notice("This work order is no longer available.");return;}
+      const valid=validCoordinates(o);
+      modal("Site location",`<h3>${clean(o.buildingName||"Work order")}</h3><p class="map-address-label">${clean(o.address||"Address not provided")}</p>`+
+        (valid?'<div id="order-site-map" class="order-site-map" role="application" aria-label="Work order site map"></div><small id="order-map-status" role="status">Loading map…</small>':'<p class="warning">No confirmed map location is saved for this work order. Confirm the exact address for a new order before assigning.</p>'));
+      if(!valid)return;
+      const canvas=$("#order-site-map"),status=$("#order-map-status");
+      if(!window.L){status.textContent="Map unavailable. Refresh and try again.";return;}
+      try{
+        const coords=[o.latitude,o.longitude];
+        orderMap=window.L.map(canvas,{scrollWheelZoom:false,zoomControl:true}).setView(coords,16);
+        window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(orderMap);
+        const icon=window.L.icon({iconUrl:"/leaflet/images/marker-icon.png",iconRetinaUrl:"/leaflet/images/marker-icon-2x.png",shadowUrl:"/leaflet/images/marker-shadow.png",iconSize:[25,41],iconAnchor:[12,41],popupAnchor:[1,-34],shadowSize:[41,41]});
+        const popup=document.createElement("div");const title=document.createElement("strong");title.textContent=o.buildingName||"Work order";const address=document.createElement("div");address.textContent=o.address||"";popup.append(title,address);
+        window.L.marker(coords,{icon}).addTo(orderMap).bindPopup(popup).openPopup();
+        status.textContent="Confirmed saved site location";
+        setTimeout(()=>{if(canvas.isConnected&&dialog.open)orderMap?.invalidateSize();},50);
+      }catch(err){clearOrderMap();status.textContent="Map could not load. Check your connection and try again.";}
+    }
     function modal(title,content,submitText,save){
+      clearOrderMap();
       dialog.innerHTML=`<form><div class="section-title"><h2>${clean(title)}</h2>${small("dismiss","Close","close")}</div>
         <div class="form-body">${content}<p class="form-error" role="alert" hidden></p></div>
         <footer>${button("dismiss",save?"Cancel":"Close")}${save?`<button type="submit" class="primary">${clean(submitText)}</button>`:""}</footer></form>`;
@@ -727,6 +749,7 @@
       }));
     }
     listen(dialog,"cancel",e=>{if(saving)e.preventDefault();});
+    listen(dialog,"close",()=>{if(!dialog.open)clearOrderMap();});
     listen(root,"click",event=>{
       const target=event.target.closest("button[data-action]");
       if(!target||saving)return;
@@ -740,6 +763,7 @@
         case "manual": newOrderForm("",true);break;
         case "assign": assignmentForm(get("work_orders",id));break;
         case "order": showOrder(get("work_orders",id));break;
+        case "order-map": showOrderMap(get("work_orders",id));break;
         case "linked-site":{
           const b=get("buildings",id);
           if(!b){notice("Building unavailable.");break;}
@@ -759,7 +783,7 @@
         case "entry":editEntry(id);break;
         case "new-order":newOrderForm(id);break;
         case "link":linkOrder();break;
-        case "dismiss":dialog.close();break;
+        case "dismiss":clearOrderMap();dialog.close();break;
         case "report":showReport(get("work_orders",id));break;
         case "retry":for(const name of [...failed]){loading.add(name);watch(name);}draw();break;
         case "export":exportReports();break;
@@ -774,7 +798,7 @@
       if(e.target.id==="theme"){localStorage.setItem(themeKey,e.target.value);theme();}
     });
     destroy=()=>{
-      locationPanel?.destroy();
+      locationPanel?.destroy();clearOrderMap();
       disposed=true;previous=state;controller.abort();clearTimeout(timeout);clearInterval(timer);
       listeners.forEach(stop=>stop());if(dialog.open)dialog.close();
       root.replaceChildren();destroy=null;updateUnread=null;

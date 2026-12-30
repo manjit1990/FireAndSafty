@@ -1,0 +1,189 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Helper function to check if user is admin
+    function isAdmin() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true ||
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN'
+        );
+    }
+
+    // Rules for the users collection
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.auth.uid == userId &&
+        request.resource.data.role == 'TECHNICIAN' &&
+        request.resource.data.get('isAdmin', false) == false;
+      allow update: if isAuthenticated() && (
+        (request.auth.uid == userId &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role','isAdmin'])) ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Rules for work_orders collection
+    match /work_orders/{orderId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated();
+      allow delete: if isAdmin();
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function hasUser(uid) {
+      return isAuthenticated() && exists(userPath(uid));
+    }
+
+    function isNoteAdmin() {
+      return hasUser(request.auth.uid) && (
+        get(userPath(request.auth.uid)).data.get('isAdmin', false) == true ||
+        get(userPath(request.auth.uid)).data.get('role', '') in [
+          'SUPERADMIN', 'SUPER_ADMIN', 'ADMIN', 'SUBADMIN', 'SUB_ADMIN'
+        ]
+      );
+    }
+
+    function canDispatch() {
+      return isNoteAdmin() || (
+        hasUser(request.auth.uid) &&
+        get(userPath(request.auth.uid)).data.get('role', '') == 'DISPATCHER'
+      );
+    }
+
+    function assignedTo(data) {
+      return isAuthenticated() && (
+        data.get('technicianId', '') == request.auth.uid ||
+        (data.keys().hasAny(['assignedTechnicianIds']) &&
+          data.assignedTechnicianIds is list &&
+          data.assignedTechnicianIds.hasAny([request.auth.uid]))
+      );
+    }
+
+    function canAccessOrder(orderId) {
+      let path = /databases/$(database)/documents/work_orders/$(orderId);
+      return exists(path) && (canDispatch() || assignedTo(get(path).data));
+    }
+
+    match /work_orders/{orderId} {
+      match /notes/{noteId} {
+        allow read: if canAccessOrder(orderId);
+        allow create: if canAccessOrder(orderId) &&
+          request.resource.data.authorId == request.auth.uid &&
+          request.resource.data.id == noteId &&
+          request.resource.data.keys().hasOnly([
+            'id', 'authorId', 'authorName', 'createdAt', 'updatedAt',
+            'updatedByName', 'text', 'photos', 'videos'
+          ]);
+        allow update: if canAccessOrder(orderId) &&
+          (isNoteAdmin() || resource.data.authorId == request.auth.uid) &&
+          request.resource.data.authorId == resource.data.authorId &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'text', 'photos', 'videos', 'updatedAt', 'updatedByName'
+          ]);
+      }
+    }
+
+    match /time_entries/{entryId} {
+      allow read: if canDispatch() ||
+        (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow create: if isAuthenticated() &&
+        request.resource.data.id == entryId &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          'id', 'userId', 'clockInTime', 'clockOutTime', 'type',
+          'workOrderId', 'workOrderTitle', 'notes', 'date'
+        ]);
+      allow update: if
+        (isAuthenticated() && (canDispatch() || resource.data.userId == request.auth.uid) &&
+          request.resource.data.userId == resource.data.userId &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'clockOutTime', 'notes'
+          ]));
+      allow delete: if false;
+    }
+
+    // Customer billing and building registers stay in the admin directory.
+    // Work orders keep their existing read and write policy.
+    function validDirectoryWrite(fields) {
+      let entry = request.resource.data;
+      return isNoteAdmin() && entry.keys().hasOnly(fields) &&
+        entry.name is string && entry.name.size() > 0 && entry.name.size() <= 500 &&
+        entry.updatedBy == request.auth.uid && entry.updatedAt == request.time &&
+        entry.revision is int &&
+        entry.revision == (resource == null ? 1 : resource.data.revision + 1);
+    }
+
+    match /customers/{customerId} {
+      allow read: if isNoteAdmin();
+      allow create, update: if validDirectoryWrite([
+        'name', 'contact', 'email', 'phone', 'billingAddress', 'billingEmail',
+        'contracts', 'revision', 'updatedBy', 'updatedAt'
+      ]) && request.resource.data.get('contracts', []) is list;
+    }
+
+    // Keep legacy address-only records valid; if a confirmed pin is supplied,
+    // require all three fields and reject out-of-range or placeholder coordinates.
+    function validBuildingLocation() {
+      let entry = request.resource.data;
+      let lat = entry.get('latitude', null);
+      let lng = entry.get('longitude', null);
+      let address = entry.get('mapAddress', null);
+      return (lat == null && lng == null && address == null) ||
+        (lat is number && lng is number && lat >= -90 && lat <= 90 &&
+          lng >= -180 && lng <= 180 && (lat != 0 || lng != 0) &&
+          address is string && address.size() > 0 && address.size() <= 500);
+    }
+
+    match /buildings/{buildingId} {
+      allow read: if isNoteAdmin();
+      allow create, update: if validDirectoryWrite([
+        'customerId', 'name', 'street', 'city', 'province', 'postalCode',
+        'instructions', 'contacts', 'equipment', 'deficiencies', 'documents',
+        'mapAddress', 'latitude', 'longitude',
+        'revision', 'updatedBy', 'updatedAt'
+      ]) && validBuildingLocation() && request.resource.data.customerId is string &&
+        exists(/databases/$(database)/documents/customers/$(request.resource.data.customerId)) &&
+        (resource == null || resource.data.customerId == request.resource.data.customerId) &&
+        request.resource.data.street is string && request.resource.data.city is string &&
+        request.resource.data.get('contacts', []) is list &&
+        request.resource.data.get('equipment', []) is list &&
+        request.resource.data.get('documents', []) is list &&
+        request.resource.data.get('deficiencies', []) is list;
+    }
+
+    match /invoices/{invoiceId} {
+      allow read, create, update: if isNoteAdmin();
+      allow delete: if false;
+    }
+
+    match /billing_counters/{counterId} {
+      allow read, create, update: if isNoteAdmin();
+    }
+
+    match /billing_settings/{settingId} {
+      allow read, create, update: if isNoteAdmin();
+    }
+
+    // Rules for messages collection (THIS WAS MISSING!)
+    match /messages/{messageId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated();
+      allow delete: if isAuthenticated();
+    }
+  }
+}

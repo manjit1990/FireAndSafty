@@ -1,0 +1,12 @@
+{
+  "base_sha256": {
+    "index.html": "e2d43108ec6dc5ed2ff7022f3148389caf88057564f3666cfc06b41450e30551",
+    "portal.js": "f5746e251d3384c5a37fb360927999e6d618b137f88743f292818c56711a1c4f",
+    "webApp.js": "c855ade82de9e66d7be6e4ffd8caf772bc52c439123ae4f9a06dce2f84ec5852"
+  },
+  "patched_sha256": {
+    "index.html": "fe71b09fad77ea86727b0b574057780a9bac6339cf332f69b904c4fa78226e94",
+    "portal.js": "2262a0aee5f38e535ea1a8f9b7e43942ea7bf68a362fae0baec05b49da3e8f11",
+    "webApp.js": "78c92c4ac98bae327a5aa3cb218e0a16959678cfd606dc16eb98fdcf697ed7a4"
+  }
+}

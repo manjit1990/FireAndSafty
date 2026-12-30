@@ -1,0 +1,12 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const s=fs.readFileSync(require('path').join(__dirname,'../dist/webApp.js'),'utf8');
+const i=s.indexOf('function her(r,n,openOrder){'),j=s.indexOf('function cer(r){',i);assert(i>0&&j>i);
+let callback,opened=[],mapOrders;
+const ctx=vm.createContext({ha(){},da:()=>false,Ta:()=>null,Pa:null,ylr:(m,orders,cb,composer,flags,defaults)=>{assert.equal(defaults,0);mapOrders=orders;callback=cb},ir:{}});
+vm.runInContext(s.slice(i,j),ctx);const list=items=>({l(){let i=0;return{m:()=>i<items.length,n:()=>items[i++]}}});
+const a={ps5_1:'WO-1'},b={ps5_1:'WO-2'},schedule={buc_1:list([a,b,{ps5_1:'other'}]),auc_1:list([a,b])};
+ctx.her(true,schedule,order=>opened.push(order))(null,{q31:()=>true,o30(){},p30(){}},0);
+assert.equal(mapOrders.__fsUpcoming,schedule.auc_1);assert.equal(opened.length,0);
+callback('WO-2');assert.equal(opened[0],b);callback('other');assert.equal(opened.length,1);
+assert(s.includes('her(n,r,s),Fr,54)'));
+console.log('PASS exact Home navigation bridge selects only matching upcoming work order via existing callback');

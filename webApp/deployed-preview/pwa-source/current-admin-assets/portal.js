@@ -577,7 +577,7 @@
           const search=request;
           try{
             const result=await pending;
-            if(!current() || search.signal.aborted || document.activeElement!==input)return;
+            if(!current() || search.signal.aborted || input.value.trim()!==query)return;
             options=result.suggestions;
             if(!options.length)return hide("No matches. You can enter the full address manually.");
             list.innerHTML=options.map((item,i)=>
@@ -589,17 +589,15 @@
           }
         },300);
       };
-      input.onfocus=()=>{if(!selection&&input.value.trim().length>=3)input.oninput();};
-      input.onblur=()=>{if(!selection){request?.abort();hide();}};
-      // Choose before blur on iOS touch and pointer input, without relying on a later click.
-      list.onpointerdown=e=>{
-        const row=e.target.closest("[data-index]");
-        if(row){e.preventDefault();choose(Number(row.dataset.index));}
-      };
-      list.onmousedown=e=>e.preventDefault();
+      input.onfocus=()=>{if(!selection&&!options.length&&input.value.trim().length>=3)input.oninput();};
+      // Blur also happens when dragging the list/form scrollbar or dismissing the
+      // mobile keyboard. Keep current results until selection, edit, Escape or close.
+      // A touch scroll is not an address selection: only a completed click/tap chooses.
+      list.onmousedown=e=>{if(e.target.closest("[data-index]"))e.preventDefault();};
       list.onclick=e=>{
         const row=e.target.closest("[data-index]");
-        if(row)choose(Number(row.dataset.index));
+        const index=row?Number(row.dataset.index):-1;
+        if(index>=0&&index<options.length)choose(index);
       };
       input.onkeydown=e=>{
         if(!options.length)return;

@@ -1,0 +1,14 @@
+{
+  "portal.js": {
+    "before": "2262a0aee5f38e535ea1a8f9b7e43942ea7bf68a362fae0baec05b49da3e8f11",
+    "after": "818c72731dfd9aedf74918565a4fb00fabddc18ec46051dcc4c359f0d491561b"
+  },
+  "portal.css": {
+    "before": "ef0c80b2175ee2e642a6772494f02003754abb95befbc7a21dd1d7f714a32287",
+    "after": "7c18d2293f58147eb16686c8443eb39295dc1b0e554e9a456670f9158f455101"
+  },
+  "index.html": {
+    "before": "fe71b09fad77ea86727b0b574057780a9bac6339cf332f69b904c4fa78226e94",
+    "after": "9959d88a180672bfae78093c6467311ae9eda78dd88ae9f6fda170a55c66a6c3"
+  }
+}

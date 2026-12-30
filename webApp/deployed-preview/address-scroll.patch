@@ -1,0 +1,67 @@
+--- a/portal.js
++++ b/portal.js
+@@ -577,7 +577,7 @@
+           const search=request;
+           try{
+             const result=await pending;
+-            if(!current() || search.signal.aborted || document.activeElement!==input)return;
++            if(!current() || search.signal.aborted || input.value.trim()!==query)return;
+             options=result.suggestions;
+             if(!options.length)return hide("No matches. You can enter the full address manually.");
+             list.innerHTML=options.map((item,i)=>
+@@ -589,17 +589,15 @@
+           }
+         },300);
+       };
+-      input.onfocus=()=>{if(!selection&&input.value.trim().length>=3)input.oninput();};
+-      input.onblur=()=>{if(!selection){request?.abort();hide();}};
+-      // Choose before blur on iOS touch and pointer input, without relying on a later click.
+-      list.onpointerdown=e=>{
+-        const row=e.target.closest("[data-index]");
+-        if(row){e.preventDefault();choose(Number(row.dataset.index));}
+-      };
+-      list.onmousedown=e=>e.preventDefault();
++      input.onfocus=()=>{if(!selection&&!options.length&&input.value.trim().length>=3)input.oninput();};
++      // Blur also happens when dragging the list/form scrollbar or dismissing the
++      // mobile keyboard. Keep current results until selection, edit, Escape or close.
++      // A touch scroll is not an address selection: only a completed click/tap chooses.
++      list.onmousedown=e=>{if(e.target.closest("[data-index]"))e.preventDefault();};
+       list.onclick=e=>{
+         const row=e.target.closest("[data-index]");
+-        if(row)choose(Number(row.dataset.index));
++        const index=row?Number(row.dataset.index):-1;
++        if(index>=0&&index<options.length)choose(index);
+       };
+       input.onkeydown=e=>{
+         if(!options.length)return;
+--- a/portal.css
++++ b/portal.css
+@@ -155,7 +155,7 @@
+   & textarea {resize:vertical}
+   & .wide {grid-column:1/-1}
+   & #site-preview:empty {display:none}
+-  & #addresses:not(:empty) {margin-top:4px;border:1px solid var(--line);border-radius:9px;max-height: min(32vh,240px);overflow:auto;overscroll-behavior:contain}
++  & #addresses:not(:empty) {margin-top:4px;border:1px solid var(--line);border-radius:9px;max-height: min(32vh,240px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+   & #addresses [role=option] {cursor:pointer;padding:10px 13px;font-weight:550;overflow-wrap:anywhere}
+   & #addresses [role=option]:hover, & #addresses [aria-selected=true] {background:var(--hover);color:var(--link)}
+   & #addresses:not(:empty) + small {text-align:right}
+--- a/index.html
++++ b/index.html
+@@ -13,7 +13,7 @@
+     <meta name="mobile-web-app-capable" content="yes">
+     <meta name="robots" content="noindex,nofollow">
+     <link rel="stylesheet" href="leaflet/leaflet.css">
+-    <link rel="stylesheet" href="portal.css">
++    <link rel="stylesheet" href="portal.css?v=20261230-address-scroll">
+     <style>
+         html, body, #ComposeViewport {
+             width: 100%;
+@@ -30,7 +30,7 @@
+     <script src="leaflet/leaflet.js"></script>
+     <script src="shift-map.js"></script>
+     <script src="portal-store.js?v=20261230-map-confirmed"></script>
+-    <script src="portal.js?v=20261230-map-confirmed"></script>
++    <script src="portal.js?v=20261230-address-scroll"></script>
+     <script src="ios-keyboard-compat.js"></script>
+     <script type="application/javascript" src="webApp.js?v=20261230-map-confirmed"></script>
+     <script src="/pwa-register.js"></script>

@@ -1,0 +1,12 @@
+const {chromium}=require('playwright');
+(async()=>{const ch=(await import('../fire-map-work/tools-cache/chromium/node_modules/@sparticuz/chromium/build/index.js')).default;
+const b=await chromium.launch({executablePath:await ch.executablePath(),args:ch.args.filter(x=>!x.startsWith('--disable-webgl')).concat(['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader'])});
+const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+const errors=[];p.on('pageerror',e=>{errors.push(String(e));console.log(String(e))});
+await p.goto('http://127.0.0.1:8771/?fixtureMore=1',{waitUntil:'domcontentloaded'});await p.waitForTimeout(6500);
+await p.touchscreen.tap(90,584);await p.locator('#fs-torbram-about').waitFor({state:'visible',timeout:4000});await p.waitForTimeout(300);
+if(await p.locator('#fs-torbram-about a').getAttribute('href')!=='https://www.torbramfireprotection.com/')throw Error('incorrect official website');
+await p.screenshot({path:'about-screen-preview.png'});
+await p.locator('#fs-about-back').click();await p.locator('#fs-torbram-about').waitFor({state:'detached'});
+await p.touchscreen.tap(90,584);await p.locator('#fs-torbram-about').waitFor({state:'visible'});await p.keyboard.press('Escape');await p.locator('#fs-torbram-about').waitFor({state:'detached'});
+await b.close();if(errors.length)throw Error(errors.join(';'));console.log('PASS: actual More About tap, official site, close, reopen, Escape, no runtime errors');})().catch(e=>{console.error(e);process.exit(1)});
